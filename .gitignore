@@ -1,0 +1,19 @@
+/src-tauri/target/
+/node_modules/
+/dist/
+*.log
+
+# Local secrets — OAuth client id/secret and API keys never get committed.
+.env
+.env.local
+credentials.json
+
+# Spillway runtime state written next to downloads
+.spillway/
+
+# Tauri generated
+/src-tauri/gen/
+/.claude/
+
+# Locally built installers and executables
+/_dist/

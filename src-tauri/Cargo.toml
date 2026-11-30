@@ -1,0 +1,76 @@
+[package]
+name = "spillway"
+version = "0.1.0"
+edition = "2021"
+description = "Download and sync Google Drive folders to Windows without zipping"
+license = "MIT"
+repository = "https://github.com/Monarchix/spillway"
+
+[lib]
+name = "spillway"
+path = "src/lib.rs"
+
+[[bin]]
+name = "spillway"
+path = "src/main.rs"
+
+[[bin]]
+name = "spillway-cli"
+path = "src/bin/cli.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# `tray-icon` is opt-in; without it a long job can only be paused by finding
+# and restoring the window first.
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+thiserror = "2"
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "sync", "time", "signal"] }
+tokio-util = "0.7"
+futures = "0.3"
+# rustls avoids an OpenSSL build dependency on Windows.
+# `system-proxy` reads the proxy set in Windows Settings; without it only the
+# environment variables are honoured, which is not where Windows keeps it.
+# `socks` adds SOCKS5, the protocol most local proxy and VPN tools expose.
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "gzip", "socks", "system-proxy"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+keyring = { version = "3", features = ["windows-native"] }
+md-5 = "0.10"
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.9"
+urlencoding = "2"
+# Free-space lookup without shelling out. `wmic` takes seconds just to start,
+# which is unusable on a path the UI hits on every screen change.
+fs4 = "0.13"
+# Holds off sleep and disk spin-down while a transfer runs. Wraps
+# SetThreadExecutionState, which is what keeps this crate `unsafe_code = forbid`.
+keepawake = "0.5"
+# Local wall-clock hour, for the scheduled transfer window. `std::time` only
+# offers UTC-since-epoch, and "run overnight" means overnight where the user is.
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# The local control endpoint (see src/control). Loopback only, off by default.
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+
+[dev-dependencies]
+# Default features: the integration tests build fake Drive servers with `Query`.
+axum = "0.8"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "sync", "time", "test-util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"

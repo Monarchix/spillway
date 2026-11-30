@@ -1,0 +1,341 @@
+@import "tailwindcss";
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Spillway — visual system
+
+   Mode: Operate. This is a tool people leave running for hours while 800 GB
+   moves. Scanability and calm outrank expression; the craft shows in precision
+   — material weight, optical type, and motion that starts from where things
+   actually are.
+
+   Apple's four needs map here as: predictability (nothing jumps), understanding
+   (state is legible at a glance), achievement (progress is always visible), and
+   joy (motion that feels physical rather than scripted).
+   ──────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Accent. One hue carries interactivity; amber is reserved for "in flight",
+     so a glance at the window tells you whether anything is moving. */
+  --tint: #0a84ff;
+  --tint-hover: #3b9dff;
+  --tint-quiet: rgba(10, 132, 255, 0.12);
+  --amber: #ff9f0a;
+  --green: #30d158;
+  --red: #ff453a;
+
+  /* Grounds. Two layers only: a recessed window ground and raised content.
+     More layers than that and depth stops meaning anything. */
+  --bg: #f2f2f7;
+  --raised: #ffffff;
+  --sunken: #e9e9ef;
+
+  /* Translucent chrome. Content scrolls beneath it. */
+  --chrome: rgba(246, 246, 249, 0.72);
+  --chrome-blur: 30px;
+  --hairline: rgba(0, 0, 0, 0.1);
+  --hairline-strong: rgba(0, 0, 0, 0.16);
+
+  /* Text. A three-step ramp; anything below tertiary is decoration, not text. */
+  --fg: #1d1d1f;
+  --fg-secondary: rgba(60, 60, 67, 0.7);
+  --fg-tertiary: rgba(60, 60, 67, 0.42);
+
+  --fill: rgba(120, 120, 128, 0.12);
+  --fill-hover: rgba(120, 120, 128, 0.2);
+
+  /* Elevation. Bigger surfaces read as thicker: more blur, deeper shadow. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+
+  --sidebar-w: 232px;
+  --chrome-h: 52px;
+  --row-h: 34px;
+
+  /* The system stack. Segoe UI Variable ships optical sizing and real tracking
+     tables on Windows 11; a bundled webfont would be a downgrade here. */
+  --font: "Segoe UI Variable Display", "Segoe UI Variable Text", "SF Pro Text",
+    -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "SF Mono", ui-monospace, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --tint: #0a84ff;
+    --tint-hover: #409cff;
+    --tint-quiet: rgba(10, 132, 255, 0.22);
+
+    --bg: #1c1c1e;
+    --raised: #2c2c2e;
+    --sunken: #141416;
+
+    --chrome: rgba(30, 30, 32, 0.72);
+    --hairline: rgba(255, 255, 255, 0.1);
+    --hairline-strong: rgba(255, 255, 255, 0.16);
+
+    --fg: #f5f5f7;
+    --fg-secondary: rgba(235, 235, 245, 0.62);
+    --fg-tertiary: rgba(235, 235, 245, 0.35);
+
+    --fill: rgba(120, 120, 128, 0.24);
+    --fill-hover: rgba(120, 120, 128, 0.36);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+    --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.09);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ── Type ────────────────────────────────────────────────────────────────────
+   Tracking is size-specific. Large text reads too loose at default spacing and
+   needs pulling in; small text needs the opposite. One fixed value is wrong
+   somewhere, so there isn't one. */
+
+.t-display {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+.t-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.014em;
+}
+.t-body {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.003em;
+}
+.t-label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.t-caption {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.006em;
+  color: var(--fg-secondary);
+}
+
+/* Digits that tick must not reflow the column around them. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "ss01" 1;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}
+
+/* Paths and errors are the one place selection genuinely helps. */
+.selectable {
+  user-select: text;
+  cursor: text;
+}
+
+/* ── Materials ───────────────────────────────────────────────────────────── */
+
+.chrome {
+  background: var(--chrome);
+  backdrop-filter: blur(var(--chrome-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--chrome-blur)) saturate(180%);
+}
+
+.card {
+  background: var(--raised);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* A soft fade where scrolling content meets floating chrome, instead of a hard
+   1px rule. The divider only appears where something actually overlaps. */
+.scroll-fade-top {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+}
+
+/* ── Controls ────────────────────────────────────────────────────────────── */
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: default; /* desktop apps do not use a hand cursor for buttons */
+}
+
+/* Feedback lands on pointer-down, not on release. Waiting for click feels dead. */
+.pressable {
+  transition: transform 90ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Focus rings stay obvious — this app is driven from the keyboard as much as
+   the mouse. */
+:focus-visible {
+  outline: 2.5px solid var(--tint);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+input[type="checkbox"] {
+  accent-color: var(--tint);
+  width: 14px;
+  height: 14px;
+}
+
+input[type="range"] {
+  accent-color: var(--tint);
+  height: 4px;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 128, 0.4);
+  border-radius: 6px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 120, 128, 0.6);
+  background-clip: content-box;
+}
+
+/* ── Status dots ─────────────────────────────────────────────────────────── */
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-green {
+  background: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent);
+}
+.dot-red {
+  background: var(--red);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 18%, transparent);
+}
+.dot-amber {
+  background: var(--amber);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 18%, transparent);
+}
+
+/* A slow breath on the active transfer indicator. Well below the 0.2 Hz
+   flicker threshold, and it stops entirely under reduced motion. */
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.breathing {
+  animation: breathe 2.2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--fill);
+  border-radius: var(--r-sm);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--fg) 7%, transparent),
+    transparent
+  );
+  animation: shimmer 1.5s infinite;
+}
+
+/* ── Accessibility ───────────────────────────────────────────────────────── */
+
+/* Reduced motion means a gentler equivalent, not the absence of feedback:
+   opacity and colour still communicate, only the travel goes away. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .pressable:active:not(:disabled) {
+    transform: none;
+    background-color: var(--fill-hover);
+  }
+}
+
+/* Translucency is a preference, not a requirement. */
+@media (prefers-reduced-transparency: reduce) {
+  .chrome {
+    background: var(--raised);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --hairline: rgba(0, 0, 0, 0.5);
+    --fg-secondary: rgba(60, 60, 67, 0.95);
+    --fg-tertiary: rgba(60, 60, 67, 0.8);
+  }
+  .card {
+    border: 1px solid var(--hairline);
+  }
+}
