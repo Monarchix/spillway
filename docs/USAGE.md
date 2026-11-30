@@ -1,4 +1,4 @@
-# Usage guide
+# <img src="assets/logo.svg" width="36" height="36" align="top" alt=""> Usage guide
 
 Not installed yet? Start with the [installation guide](INSTALL.md).
 

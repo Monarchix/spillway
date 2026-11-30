@@ -300,9 +300,17 @@ fn shift(counter: &AtomicU64, from: u64, to: u64) {
         counter.fetch_add(to - from, Ordering::Relaxed);
     } else {
         let back = from - to;
-        let _ = counter.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| {
-            Some(v.saturating_sub(back))
-        });
+        // A compare-exchange loop rather than `fetch_update`, which newer Rust
+        // deprecates under a name older toolchains don't have.
+        let mut cur = counter.load(Ordering::Relaxed);
+        while let Err(seen) = counter.compare_exchange_weak(
+            cur,
+            cur.saturating_sub(back),
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            cur = seen;
+        }
     }
 }
 

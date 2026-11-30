@@ -1,66 +1,106 @@
+<div align="center">
+
+<img src="docs/assets/logo.svg" alt="Spillway logo" width="112" height="112">
+
 # Spillway
 
-**Download whole Google Drive folders to your Windows PC as real files: fast, resumable, and never zipped.**
+**Download whole Google Drive folders to Windows as real files.**<br>
+Fast, resumable, never zipped.
 
-Google Drive's own "Download" button zips the folder on Google's side first. On big
-folders that is slow, it can't resume, and it often fails without saying why. Spillway
-walks the folder instead and downloads every file directly, many at once, with every
-subfolder kept. If a download stops halfway, it carries on from the byte where it
-stopped. The next time you sync, it fetches only what changed.
+[![Latest release](https://img.shields.io/github/v/release/Monarchix/spillway?style=flat-square&color=0a84ff&label=release)](https://github.com/Monarchix/spillway/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Monarchix/spillway/total?style=flat-square&color=ff9f0a)](https://github.com/Monarchix/spillway/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Monarchix/spillway/ci.yml?branch=main&style=flat-square&label=tests)](https://github.com/Monarchix/spillway/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/Monarchix/spillway?style=flat-square&color=30d158)](LICENSE)
+<br>
+[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)](docs/INSTALL.md)
+[![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
+[![Rust](https://img.shields.io/badge/Rust-safe%20code%20only-CE422B?style=flat-square&logo=rust&logoColor=white)](CONTRIBUTING.md)
+[![No telemetry](https://img.shields.io/badge/telemetry-none-555?style=flat-square)](SECURITY.md)
 
-It also works the other way: send a local folder **up** to Google Drive, with resume.
+<br>
 
-> Spillway is an independent open-source project. It is not made by, or affiliated
-> with, Google.
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-0a84ff?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Monarchix/spillway/releases/latest)
+
+[Install guide](docs/INSTALL.md) · [Usage guide](docs/USAGE.md) · [Troubleshooting](docs/USAGE.md#troubleshooting) · [Report a bug](https://github.com/Monarchix/spillway/issues/new/choose)
+
+</div>
+
+---
+
+## Why Spillway?
+
+Google Drive's **Download** button zips the whole folder on Google's side first. On big
+folders it is slow, it can't resume, and it often fails without saying why.
+
+Spillway skips the zip. It downloads every file straight to your disk, many at once,
+keeps the folder structure, picks up at the exact byte if anything stops it, and on the
+next run fetches only what changed.
+
+```mermaid
+flowchart LR
+    A["🔗 Paste a Drive link"] --> B["📊 See files & size"]
+    B --> C["⚡ Parallel download<br/>(resumes at the byte)"]
+    C --> D["📁 Real files in your folder"]
+    D -. "Sync later" .-> C
+```
 
 ## Features
 
 | | |
 |---|---|
-| **Real files, never zipped** | Folders, subfolders, videos, everything lands on disk as it is in Drive |
-| **Fast** | Many files at once, and big files split into parallel pieces, so it can fill a fast connection |
-| **Resume anywhere** | Close the app, lose Wi-Fi, restart the PC: it picks up at the exact byte |
-| **Instant pause** | Pause stops right away, not "after this 4 GB file" |
-| **Sync without duplicates** | A second run downloads nothing new. Files moved in Drive are moved on disk, not downloaded again |
-| **Never deletes your files** | Files deleted in Drive stay on your disk. A changed file keeps the old copy as `name (superseded).ext` |
-| **Size check first** | See how many files and how many GB a link holds before you download |
-| **Uploads** | Send a folder (or picked files) into a Drive folder, resumable |
-| **Google Docs** | Docs, Sheets and Slides are saved as `.docx` / `.xlsx` / `.pptx` (or PDF) |
-| **Extras** | Speed limit, overnight-only schedule, proxy support, keep-awake, tray icon, notifications, command-line tool |
+| 📁 **Real files, never zipped** | Every folder, subfolder and video lands on disk exactly as it is in Drive |
+| ⚡ **Fast** | Many files at once, big files split into parallel pieces |
+| ⏯️ **Pause & resume anywhere** | Pause instantly, close the app, restart the PC: it continues from the exact byte |
+| 🔄 **Smart sync** | Re-runs fetch only what changed; moved files are moved on disk, not downloaded again |
+| 🛡️ **Never deletes your files** | Files deleted in Drive stay on your disk; changed files keep the old copy |
+| ⬆️ **Uploads too** | Send a local folder into a Drive folder, resumable |
+| 📄 **Google Docs** | Docs, Sheets and Slides saved as `.docx`, `.xlsx`, `.pptx` or PDF |
+| 🌙 **Runs your way** | Speed limit, overnight-only schedule, proxy, keep-awake, tray icon, notifications |
+| ⌨️ **Command line** | `spillway-cli` for scripts and scheduled tasks |
+| 🤖 **AI assistant control** | Optional: let Claude or any MCP assistant run downloads for you |
 
 ## Get started
 
-1. **Install:** download `Spillway_x.y.z_x64-setup.exe` from the
-   [Releases page](../../releases/latest) and run it.
-   Full steps: **[Installation guide](docs/INSTALL.md)**
-2. **Connect to Google Drive:** the app's setup screen walks you through it
-   (2 minutes for public links, about 10 minutes for full access).
-3. **Paste a Drive link, choose a folder, press Download.**
-   Full walkthrough: **[Usage guide](docs/USAGE.md)**
+| Step | | |
+|:-:|---|---|
+| **1** | **Install** | Download `Spillway_x.y.z_x64-setup.exe` from the [latest release](https://github.com/Monarchix/spillway/releases/latest) and run it. → [Install guide](docs/INSTALL.md#1-install-the-app) |
+| **2** | **Connect Google Drive** | The app's setup screen walks you through it: 2 min for public links, ~10 min for full access. → [Connect guide](docs/INSTALL.md#2-connect-to-google-drive) |
+| **3** | **Download** | Paste a Drive link, choose a folder, press **Download**. → [Usage guide](docs/USAGE.md) |
 
-Requires Windows 10 or 11 (64-bit).
+> [!TIP]
+> **"Windows protected your PC"?** The installer isn't code-signed yet. Click
+> **More info → Run anyway**, or [build it from source](docs/INSTALL.md#build-from-source).
 
 ## Documentation
 
-- [Installation guide](docs/INSTALL.md): install the app, connect your Google account, or build from source
-- [Usage guide](docs/USAGE.md): downloading, syncing, uploads, settings, the command-line tool and AI-assistant control
-- [Troubleshooting](docs/USAGE.md#troubleshooting)
-- [Security policy](SECURITY.md)
-- [Contributing](CONTRIBUTING.md)
+| Guide | What's inside |
+|---|---|
+| 📦 [Installation](docs/INSTALL.md) | Install, connect your Google account, uninstall, build from source |
+| 📘 [Usage](docs/USAGE.md) | Downloading, syncing, uploads, settings, command line, AI control |
+| 🩺 [Troubleshooting](docs/USAGE.md#troubleshooting) | Fixes for the common problems |
+| 🔒 [Security](SECURITY.md) | How your data and keys are protected, and how to report a problem |
+| 🤝 [Contributing](CONTRIBUTING.md) | Dev setup, tests and ground rules |
 
-## Limits worth knowing
+## Good to know
 
-These limits come from Google, not from the app. Spillway works within them and tells
-you when you hit one.
+> [!NOTE]
+> These limits come from Google, not from Spillway. The app works within them and
+> tells you when you hit one.
 
-- **About 1 TB a day of downloads** per Google Cloud project, plus a per-minute request quota. Long jobs will slow down; the app backs off automatically.
+- **About 1 TB a day of downloads** per Google Cloud project. Long jobs slow down; Spillway backs off automatically.
 - **750 GB a day of uploads** per Google account.
-- **Very popular public files can lock for 24 hours** ("download quota exceeded"). That file is reported; the rest of the job continues.
+- **Very popular public files can lock for 24 hours.** That file is reported; the rest of the job continues.
 
-## How it is built
+Your files and keys never go through anyone else: Spillway talks only to Google, using
+credentials from your own Google Cloud project, and keeps them in the Windows Credential
+Manager. More in [SECURITY.md](SECURITY.md).
 
-A [Tauri 2](https://tauri.app) desktop app. Rust does all the network, disk and
-database work; the React interface only shows state and sends commands.
+<details>
+<summary><b>🛠️ How it's built</b></summary>
+<br>
+
+A [Tauri 2](https://tauri.app) desktop app. Rust does all the network, disk and database
+work; the React interface only shows state and sends commands.
 
 ```
 src-tauri/src/
@@ -76,8 +116,13 @@ src/          React screens: Library, Add link, Transfers, Uploads, Settings, Se
 mcp/          MCP bridge so Claude and other assistants can drive the app
 ```
 
-Developer setup, tests and conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
+</details>
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+For security issues, please use [private reporting](SECURITY.md) instead of a public issue.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Spillway is an independent project, not made by or affiliated with Google.

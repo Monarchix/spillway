@@ -1,4 +1,4 @@
-# Installation guide
+# <img src="assets/logo.svg" width="36" height="36" align="top" alt=""> Installation guide
 
 This takes about 15 minutes the first time: 2 minutes to install, the rest to connect
 your Google account. You only do it once.
