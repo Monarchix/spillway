@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 const PROTOCOL_VERSION = "2025-06-18";
-const SERVER_INFO = { name: "spillway", version: "0.1.0" };
+const SERVER_INFO = { name: "spillway", version: "0.1.1" };
 
 /** How long one tool call waits on a background operation before handing back its id. */
 const DEFAULT_WAIT_SECONDS = 20;
