@@ -14,7 +14,7 @@ Fast, resumable, never zipped.
 <br>
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)](docs/INSTALL.md)
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
-[![Rust](https://img.shields.io/badge/Rust-safe%20code%20only-CE422B?style=flat-square&logo=rust&logoColor=white)](CONTRIBUTING.md)
+[![Rust](https://img.shields.io/badge/Rust-safe%20code%20only-dea584?style=flat-square&logo=rust&logoColor=white)](CONTRIBUTING.md)
 [![No telemetry](https://img.shields.io/badge/telemetry-none-555?style=flat-square)](SECURITY.md)
 
 <br>
@@ -36,13 +36,9 @@ Spillway skips the zip. It downloads every file straight to your disk, many at o
 keeps the folder structure, picks up at the exact byte if anything stops it, and on the
 next run fetches only what changed.
 
-```mermaid
-flowchart LR
-    A["🔗 Paste a Drive link"] --> B["📊 See files & size"]
-    B --> C["⚡ Parallel download<br/>(resumes at the byte)"]
-    C --> D["📁 Real files in your folder"]
-    D -. "Sync later" .-> C
-```
+<p align="center">
+  <b>🔗 Paste a Drive link</b> &nbsp;→&nbsp; <b>📊 See files &amp; size</b> &nbsp;→&nbsp; <b>⚡ Parallel, resumable download</b> &nbsp;→&nbsp; <b>📁 Real files in your folder</b>
+</p>
 
 ## Features
 
@@ -61,11 +57,12 @@ flowchart LR
 
 ## Get started
 
-| Step | | |
-|:-:|---|---|
-| **1** | **Install** | Download `Spillway_x.y.z_x64-setup.exe` from the [latest release](https://github.com/Monarchix/spillway/releases/latest) and run it. → [Install guide](docs/INSTALL.md#1-install-the-app) |
-| **2** | **Connect Google Drive** | The app's setup screen walks you through it: 2 min for public links, ~10 min for full access. → [Connect guide](docs/INSTALL.md#2-connect-to-google-drive) |
-| **3** | **Download** | Paste a Drive link, choose a folder, press **Download**. → [Usage guide](docs/USAGE.md) |
+1. **Install.** Download `Spillway_x.y.z_x64-setup.exe` from the [latest release](https://github.com/Monarchix/spillway/releases/latest) and run it.
+   → [Install guide](docs/INSTALL.md#1-install-the-app)
+2. **Connect Google Drive.** The app's setup screen walks you through it: 2 minutes for public links, about 10 for full access.
+   → [Connect guide](docs/INSTALL.md#2-connect-to-google-drive)
+3. **Download.** Paste a Drive link, choose a folder, press **Download**.
+   → [Usage guide](docs/USAGE.md)
 
 > [!TIP]
 > **"Windows protected your PC"?** The installer isn't code-signed yet. Click
