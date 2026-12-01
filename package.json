@@ -2,7 +2,7 @@
   "name": "spillway",
   "private": true,
   "version": "0.1.2",
-  "description": "Download and sync Google Drive folders to Windows as real files: fast, resumable, never zipped.",
+  "description": "Download and sync Google Drive folders to Windows and Mac as real files: fast, resumable, never zipped.",
   "license": "MIT",
   "repository": {
     "type": "git",

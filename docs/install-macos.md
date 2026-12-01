@@ -19,18 +19,12 @@ account works the same as on Windows: see
 
 ## 1. Download
 
-**For now**, the Mac version is built automatically on GitHub rather than
-published as a release:
+1. Open the [latest release](https://github.com/Monarchix/spillway/releases/latest).
+2. Under **Assets**, download `Spillway_x.y.z_universal.dmg`
+   (for example `Spillway_0.1.2_universal.dmg`).
 
-1. Open the repository's **Actions** tab and choose the **macOS build** workflow.
-2. Click the most recent run with a green tick.
-3. At the bottom of the page, under **Artifacts**, download
-   `spillway-macos-universal`. You need to be signed in to GitHub to see it.
-4. Double-click the downloaded `.zip` to unpack it. Inside is
-   `Spillway_x.y.z_universal.dmg` (and a zipped copy of the app, which you can ignore).
-
-**Later**, the `.dmg` will be attached to each version on the
-[Releases page](../../../releases), next to the Windows installer.
+`Spillway_x.y.z_universal.app.zip` is the same app without the disk image; you
+only need one of the two.
 
 ### Apple silicon or Intel?
 
