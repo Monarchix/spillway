@@ -6,20 +6,26 @@
  * generic kit would be fought rather than used.
  */
 import type { ReactNode } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, Loader2, Search, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 import { settle, exit as exitT, panel } from "../lib/motion";
 
-type Variant = "primary" | "secondary" | "plain" | "danger";
+type Variant = "primary" | "secondary" | "plain" | "danger" | "link";
 
-const VARIANTS: Record<Variant, string> = {
-  primary: "text-white",
-  secondary: "",
-  plain: "",
-  danger: "text-white",
+const VARIANT_CLASS: Record<Variant, string> = {
+  primary: "btn-primary",
+  secondary: "btn",
+  plain: "btn-plain",
+  danger: "btn-danger",
+  link: "btn-link",
 };
 
+/**
+ * Text buttons carry words, not icons: the label already says what happens.
+ * An icon goes in only when the button has no words (pass `label` for its
+ * accessible name and tooltip).
+ */
 export function Button({
   children,
   onClick,
@@ -27,6 +33,7 @@ export function Button({
   disabled,
   loading,
   title,
+  label,
   size = "md",
 }: {
   children: ReactNode;
@@ -35,44 +42,93 @@ export function Button({
   disabled?: boolean;
   loading?: boolean;
   title?: string;
+  /** Accessible name for an icon-only button; also its tooltip. */
+  label?: string;
   size?: "sm" | "md";
 }) {
-  const bg =
-    variant === "primary"
-      ? "var(--tint)"
-      : variant === "danger"
-        ? "var(--red)"
-        : variant === "plain"
-          ? "transparent"
-          : "var(--fill)";
-
+  const iconOnly = label !== undefined;
+  const box = iconOnly
+    ? size === "sm"
+      ? "h-7 w-7"
+      : "h-8 w-8"
+    : size === "sm"
+      ? "h-7 px-2.5"
+      : "h-8 px-3";
   return (
     <button
       type="button"
-      title={title}
+      title={title ?? label}
+      aria-label={label}
       onClick={onClick}
       disabled={disabled || loading}
-      className={`pressable t-label inline-flex items-center justify-center gap-1.5
-        ${size === "sm" ? "h-7 px-2.5" : "h-8 px-3"} rounded-[var(--r-md)]
-        whitespace-nowrap disabled:opacity-40 ${VARIANTS[variant]}`}
-      style={{ background: bg }}
-      onMouseEnter={(e) => {
-        if (disabled || loading) return;
-        const el = e.currentTarget;
-        el.style.background =
-          variant === "primary"
-            ? "var(--tint-hover)"
-            : variant === "danger"
-              ? "var(--red)"
-              : "var(--fill-hover)";
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = bg;
-      }}
+      className={`pressable t-label inline-flex items-center justify-center gap-1.5 shrink-0
+        ${box} rounded-[var(--r-md)] whitespace-nowrap disabled:opacity-40 ${VARIANT_CLASS[variant]}`}
     >
       {loading && <Loader2 size={13} className="animate-spin" aria-hidden />}
       {children}
     </button>
+  );
+}
+
+/**
+ * The frame every screen shares: a title row that stays put (title, one line
+ * of status under it, actions on the right) over a body that scrolls. Same
+ * padding and the same content width everywhere, so switching screens never
+ * moves the title.
+ */
+export function Page({
+  title,
+  meta,
+  actions,
+  children,
+  scroll = true,
+  footer,
+}: {
+  title: string;
+  meta?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  /** False when the body manages its own scrolling (lists with a log below). */
+  scroll?: boolean;
+  footer?: ReactNode;
+}) {
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <header className="shrink-0 px-6 pt-4 pb-3" data-tauri-drag-region>
+        <div className="mx-auto max-w-[1080px] flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="t-display truncate">{title}</h1>
+            {meta && <div className="t-caption tnum mt-1 flex items-center gap-1.5 min-w-0">{meta}</div>}
+          </div>
+          {actions && <div className="flex items-center gap-1.5 shrink-0 pb-0.5">{actions}</div>}
+        </div>
+      </header>
+      <div className={`flex-1 min-h-0 px-6 ${scroll ? "overflow-auto scroll-fade-top" : "flex flex-col"}`}>
+        <div className={`mx-auto max-w-[1080px] w-full ${scroll ? "pt-2 pb-8" : "flex-1 min-h-0 flex flex-col pt-2 pb-4"}`}>
+          {children}
+        </div>
+      </div>
+      {footer && (
+        <div className="shrink-0 px-6 pb-4">
+          <div className="mx-auto max-w-[1080px]">{footer}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Pieces of a status line joined by thin dots. */
+export function Meta({ items }: { items: (ReactNode | null | false | undefined)[] }) {
+  const shown = items.filter((x) => x !== null && x !== false && x !== undefined && x !== "");
+  return (
+    <span className="flex items-center gap-1.5 min-w-0 flex-wrap">
+      {shown.map((x, i) => (
+        <span key={i} className="flex items-center gap-1.5 whitespace-nowrap">
+          {i > 0 && <span aria-hidden style={{ color: "var(--fg-tertiary)" }}>·</span>}
+          {x}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -125,7 +181,7 @@ export function Field({
             exit={{ opacity: 0, transition: exitT }}
             transition={settle}
             className="t-caption mt-1.5 block"
-            style={{ color: "var(--red)" }}
+            style={{ color: "var(--red-text)" }}
           >
             {error}
           </motion.span>
@@ -162,21 +218,7 @@ export function Input({
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => e.key === "Enter" && onEnter?.()}
       spellCheck={false}
-      className={`w-full h-8 px-2.5 rounded-[var(--r-md)] t-body outline-none
-        transition-shadow duration-150 ${mono ? "mono" : ""}`}
-      style={{
-        background: "var(--sunken)",
-        color: "var(--fg)",
-        boxShadow: "inset 0 0 0 1px var(--hairline)",
-        userSelect: "text",
-      }}
-      onFocus={(e) => {
-        e.currentTarget.style.boxShadow =
-          "inset 0 0 0 1px var(--tint), 0 0 0 3px var(--tint-quiet)";
-      }}
-      onBlur={(e) => {
-        e.currentTarget.style.boxShadow = "inset 0 0 0 1px var(--hairline)";
-      }}
+      className={`field w-full h-8 px-2.5 rounded-[var(--r-md)] t-body ${mono ? "mono" : ""}`}
     />
   );
 }
@@ -231,9 +273,13 @@ export function EmptyState({
       variants={panel}
       initial="hidden"
       animate="visible"
-      className="flex flex-col items-center justify-center h-full gap-3 text-center px-8"
+      className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3 text-center px-8 pb-10"
     >
-      <div style={{ color: "var(--fg-tertiary)" }} aria-hidden>
+      <div
+        className="grid place-items-center w-14 h-14 rounded-[var(--r-xl)]"
+        style={{ color: "var(--tint)", background: "var(--tint-quiet)" }}
+        aria-hidden
+      >
         {icon}
       </div>
       <div>
@@ -281,41 +327,12 @@ export function ErrorBanner({
       {onDismiss && (
         <button
           onClick={onDismiss}
-          className="pressable t-caption shrink-0 px-1.5 py-0.5 rounded"
-          style={{ color: "var(--fg-secondary)" }}
-          aria-label="Dismiss"
+          className="pressable btn-plain t-caption shrink-0 px-1.5 py-0.5 rounded"
         >
           Dismiss
         </button>
       )}
     </motion.div>
-  );
-}
-
-export function Stat({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone?: "amber" | "green" | "red";
-}) {
-  const color =
-    tone === "amber"
-      ? "var(--amber)"
-      : tone === "green"
-        ? "var(--green)"
-        : tone === "red"
-          ? "var(--red)"
-          : "var(--fg)";
-  return (
-    <div className="min-w-0">
-      <div className="t-caption truncate">{label}</div>
-      <div className="tnum mt-0.5 truncate" style={{ color, fontSize: 19, fontWeight: 600, letterSpacing: "-0.018em" }}>
-        {value}
-      </div>
-    </div>
   );
 }
 
@@ -331,22 +348,17 @@ export function Pill({
   tone: "green" | "red" | "amber" | "neutral";
   children: ReactNode;
 }) {
-  const map = {
-    green: "var(--green)",
-    red: "var(--red)",
-    amber: "var(--amber)",
-    neutral: "var(--fg-secondary)",
-  } as const;
-  const c = map[tone];
   return (
     <span
       className="t-caption inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-full whitespace-nowrap"
       style={{
-        color: tone === "neutral" ? c : c,
+        // The text uses the darker tone so it stays readable at 11px; the
+        // wash behind it keeps the bright one.
+        color: tone === "neutral" ? "var(--fg-secondary)" : `var(--${tone}-text)`,
         background:
           tone === "neutral"
             ? "var(--fill)"
-            : `color-mix(in srgb, ${c} 14%, transparent)`,
+            : `color-mix(in srgb, var(--${tone}) 14%, transparent)`,
       }}
     >
       {tone !== "neutral" && (
@@ -354,5 +366,87 @@ export function Pill({
       )}
       {children}
     </span>
+  );
+}
+
+/** The search box the list screens share. Esc clears it. */
+export function SearchField({
+  value,
+  onChange,
+  placeholder,
+  label,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  label: string;
+}) {
+  return (
+    <div className="relative flex-1 min-w-[120px] max-w-[280px]">
+      <Search
+        size={13}
+        className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+        style={{ color: "var(--fg-tertiary)" }}
+        aria-hidden
+      />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && onChange("")}
+        placeholder={placeholder}
+        aria-label={label}
+        spellCheck={false}
+        className="field w-full h-7 pl-7 pr-2.5 rounded-[var(--r-md)] t-body"
+      />
+    </div>
+  );
+}
+
+const NOTICE = {
+  green: { icon: CheckCircle2, color: "var(--green)" },
+  amber: { icon: AlertTriangle, color: "var(--amber)" },
+  red: { icon: AlertCircle, color: "var(--red)" },
+  tint: { icon: Info, color: "var(--tint)" },
+} as const;
+
+/**
+ * Something the app wants you to know or decide, inline with the page: an
+ * outcome icon (so the tone does not rest on colour), a title, one or two
+ * lines of why, and its buttons on the right.
+ */
+export function Notice({
+  tone,
+  title,
+  children,
+  actions,
+  onDismiss,
+}: {
+  tone: keyof typeof NOTICE;
+  title: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+  onDismiss?: () => void;
+}) {
+  const { icon: Icon, color } = NOTICE[tone];
+  return (
+    <motion.div
+      variants={panel}
+      initial="hidden"
+      animate="visible"
+      role={tone === "red" ? "alert" : "status"}
+      className="card shrink-0 flex items-start gap-2.5 px-3.5 py-3"
+    >
+      <Icon size={16} className="mt-px shrink-0" style={{ color }} aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="t-label">{title}</div>
+        {children && <div className="t-caption mt-0.5">{children}</div>}
+      </div>
+      {actions && <div className="flex items-center gap-1.5 shrink-0">{actions}</div>}
+      {onDismiss && (
+        <Button variant="plain" size="sm" label="Dismiss" onClick={onDismiss}>
+          <X size={13} aria-hidden />
+        </Button>
+      )}
+    </motion.div>
   );
 }

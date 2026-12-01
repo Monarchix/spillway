@@ -185,7 +185,7 @@ function Mark({ tone, label }: { tone: "green" | "red" | "amber"; label: string 
   return (
     <span
       className="t-caption inline-flex items-center gap-1 px-1.5 py-[1px] rounded-full shrink-0"
-      style={{ color: c, background: `color-mix(in srgb, ${c} 13%, transparent)` }}
+      style={{ color: `var(--${tone}-text)`, background: `color-mix(in srgb, ${c} 13%, transparent)` }}
     >
       <span className="dot" style={{ width: 5, height: 5, background: c, boxShadow: "none" }} />
       {label}
@@ -290,7 +290,7 @@ export function TreePicker({
               <Icon
                 size={14}
                 className="shrink-0"
-                style={{ color: node.isFolder ? "var(--tint)" : "var(--fg-tertiary)" }}
+                style={{ color: node.isFolder ? "var(--tint)" : "var(--fg-secondary)" }}
                 aria-hidden
               />
 

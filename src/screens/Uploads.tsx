@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  CloudUpload,
-  ExternalLink,
-  FilePlus2,
-  FolderSearch,
-  KeyRound,
-  Pause,
-  Play,
-  Square,
-  Trash2,
-  X,
-} from "lucide-react";
+import { CloudUpload, ExternalLink, Square, Trash2, X } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -25,7 +14,8 @@ import {
   type UploadProgressEvent,
   type UploadView,
 } from "../api";
-import { Button, Card, EmptyState, Field, Input, Pill, Progress, Stat } from "../components/ui";
+import { Button, Card, EmptyState, Field, Input, Meta, Page, Pill, Progress } from "../components/ui";
+import { Figure } from "../components/extra";
 import { bytes, eta, percent, rate, timestamp } from "../lib/format";
 import { listItem } from "../lib/motion";
 
@@ -102,11 +92,35 @@ export function Uploads({
 
   const allowed = Boolean(setup?.can_upload);
 
-  return (
-    <div className="flex-1 overflow-auto p-3">
-      <h1 className="t-display mb-3">Uploads</h1>
+  const failedFiles = uploads.reduce((n, u) => n + u.failed, 0);
 
-      <div className="grid gap-2.5 max-w-3xl pb-6">
+  return (
+    <Page
+      title="Uploads"
+      meta={
+        !loaded ? undefined : uploads.length === 0 ? (
+          "Send a folder or some files to Google Drive."
+        ) : (
+          <Meta
+            items={[
+              `${uploads.length} ${uploads.length === 1 ? "upload" : "uploads"}`,
+              running.size > 0 && (
+                <span className="flex items-center gap-1.5" style={{ color: "var(--amber-text)" }}>
+                  <span className="dot dot-amber breathing" aria-hidden />
+                  {running.size} sending
+                </span>
+              ),
+              failedFiles > 0 && (
+                <span style={{ color: "var(--red-text)" }}>
+                  {failedFiles} {failedFiles === 1 ? "file" : "files"} failed
+                </span>
+              ),
+            ]}
+          />
+        )
+      }
+    >
+      <div className="grid gap-2.5">
         {!allowed ? (
           <PermissionCard setup={setup} onDone={onRefreshSetup} onError={onError} />
         ) : (
@@ -119,11 +133,13 @@ export function Uploads({
         )}
 
         {loaded && uploads.length === 0 && allowed && (
-          <EmptyState
-            icon={<CloudUpload size={38} />}
-            title="Nothing uploaded yet"
-            body="Pick a folder or some files above. Subfolders are recreated in Drive, and a paused upload continues mid-file — even after closing the app."
-          />
+          <div className="flex min-h-[240px]">
+            <EmptyState
+              icon={<CloudUpload size={26} />}
+              title="Nothing uploaded yet"
+              body="Pick a folder or some files above. Subfolders are recreated in Drive, and a paused upload continues mid-file, even after closing the app."
+            />
+          </div>
         )}
 
         <AnimatePresence initial={false}>
@@ -157,7 +173,7 @@ export function Uploads({
           ))}
         </AnimatePresence>
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -193,12 +209,11 @@ function PermissionCard({
   return (
     <Card>
       <div className="flex items-start gap-2.5">
-        <KeyRound size={16} className="mt-0.5 shrink-0 text-[var(--tint)]" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="t-title">
             {signedIn ? "Uploads need one more permission" : "Sign in with Google to upload"}
           </div>
-          <p className="t-body text-[var(--fg-secondary)] mt-1">
+          <p className="t-body text-[var(--fg-secondary)] mt-1 max-w-[680px]">
             {signedIn
               ? "Your current sign-in can only read from Drive. Google will ask you to allow Spillway to see, edit and create files in your Drive — tick that box. Spillway only ever adds files; it never changes or deletes anything already there."
               : "Public links download without an account, but putting files into your Drive needs you to sign in."}
@@ -208,7 +223,7 @@ function PermissionCard({
               {signedIn ? "Allow uploads" : "Sign in"}
             </Button>
             {!setup?.has_client && (
-              <p className="t-caption mt-2">Finish Google setup first — use the account button at the bottom left.</p>
+              <p className="t-caption mt-2">Finish Google setup first. Use the account line at the bottom left.</p>
             )}
           </div>
         </div>
@@ -300,39 +315,38 @@ function NewUpload({ onCreated }: { onCreated: (id: number) => Promise<void> }) 
               )}
             </Field>
           </div>
-          <div className="pt-[22px] flex gap-2">
-            <Button onClick={browse}>
-              <FolderSearch size={13} aria-hidden />
+          <div className="pt-[22px] flex gap-1.5">
+            <Button onClick={browse} title="Choose a folder to upload">
               Folder
             </Button>
-            <Button onClick={chooseFiles}>
-              <FilePlus2 size={13} aria-hidden />
+            <Button onClick={chooseFiles} title="Choose individual files to upload">
               Files
             </Button>
           </div>
         </div>
 
-        <Field
-          label="Destination in Google Drive"
-          hint="Paste a link to a Drive folder you can edit. Leave empty for the top of My Drive."
-          error={destError ?? undefined}
-        >
-          <Input
-            value={dest}
-            onChange={setDest}
-            onEnter={create}
-            mono
-            placeholder="https://drive.google.com/drive/folders/…"
-          />
-        </Field>
+        <div className="grid sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-4 gap-y-3">
+          <Field
+            label="Destination in Google Drive"
+            hint="Paste a link to a Drive folder you can edit. Leave empty for the top of My Drive."
+            error={destError ?? undefined}
+          >
+            <Input
+              value={dest}
+              onChange={setDest}
+              onEnter={create}
+              mono
+              placeholder="https://drive.google.com/drive/folders/…"
+            />
+          </Field>
 
-        <Field label="Name" hint="Optional. Defaults to the folder’s name.">
-          <Input value={name} onChange={setName} onEnter={create} />
-        </Field>
+          <Field label="Name" hint="Optional. Defaults to the folder’s name.">
+            <Input value={name} onChange={setName} onEnter={create} />
+          </Field>
+        </div>
 
         <div className="flex justify-end">
           <Button variant="primary" onClick={create} loading={busy}>
-            <CloudUpload size={13} aria-hidden />
             Upload
           </Button>
         </div>
@@ -362,8 +376,8 @@ function SelectedFiles({ files, onClear }: { files: string[]; onClear: () => voi
       <button
         onClick={onClear}
         aria-label="Clear chosen files"
-        className="shrink-0 grid place-items-center hover:text-[var(--fg)]"
-        style={{ color: "var(--fg-tertiary)" }}
+        title="Clear chosen files"
+        className="shrink-0 grid place-items-center w-5 h-5 rounded btn-plain"
       >
         <X size={13} aria-hidden />
       </button>
@@ -417,7 +431,7 @@ function UploadCard({
     : finished
       ? `Finished ${timestamp(u.last_run_at)}`
       : partial
-        ? "Paused — resumes where it stopped"
+        ? "Paused. Resumes where it stopped"
         : u.files === 0
           ? "Not started"
           : "Ready";
@@ -431,78 +445,71 @@ function UploadCard({
             {finished && <Pill tone="green">Done</Pill>}
             {u.failed > 0 && <Pill tone="red">{u.failed} failed</Pill>}
           </div>
-          <div className="t-caption truncate mono selectable" title={u.local_root}>
+          <div className="t-caption truncate selectable mt-0.5" title={u.local_root}>
             {u.picked_files !== null
               ? `${u.picked_files.toLocaleString()} chosen file${u.picked_files === 1 ? "" : "s"} in ${u.local_root}`
               : u.local_root}
+            {" → "}
+            {u.dest_name || "My Drive"}
           </div>
-          <div className="t-caption truncate">to {u.dest_name || "My Drive"}</div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {isRunning ? (
-            <Button onClick={onPause} title="Stop now; every file resumes where it left off">
-              <Pause size={13} aria-hidden />
-              Pause
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              onClick={onStart}
-              disabled={!allowed}
-              title="Send whatever the destination is missing"
-            >
-              <Play size={13} aria-hidden />
-              {partial ? "Resume" : finished ? "Sync again" : "Start"}
-            </Button>
-          )}
+        <div className="flex items-center gap-0.5 shrink-0">
+          <div className="mr-1.5">
+            {isRunning ? (
+              <Button onClick={onPause} title="Stop now; every file resumes where it left off">
+                Pause
+              </Button>
+            ) : (
+              <Button
+                // The blue button is "New upload" at the top; only an upload
+                // that is waiting on you to continue earns a second one.
+                variant={partial ? "primary" : "secondary"}
+                onClick={onStart}
+                disabled={!allowed}
+                title="Send whatever the destination is missing"
+              >
+                {partial ? "Resume" : finished ? "Sync again" : "Start"}
+              </Button>
+            )}
+          </div>
           {(isRunning || partial) && (
-            <Button
-              variant="plain"
-              onClick={() => setConfirm("stop")}
-              title="Stop and discard partial progress"
-              aria-label="Stop upload"
-            >
+            <Button variant="plain" onClick={() => setConfirm("stop")} label="Stop and discard partial progress">
               <Square size={13} aria-hidden />
             </Button>
           )}
           <Button
             variant="plain"
             onClick={() => void openUrl(destUrl(u.dest_id))}
-            title="Open the destination in Google Drive"
-            aria-label="Open destination in Google Drive"
+            label="Open the destination in Google Drive"
           >
-            <ExternalLink size={14} aria-hidden />
+            <ExternalLink size={15} aria-hidden />
           </Button>
-          <Button
-            variant="plain"
-            onClick={() => setConfirm("remove")}
-            disabled={isRunning}
-            title="Remove from this list"
-            aria-label="Remove upload"
-          >
-            <Trash2 size={14} aria-hidden />
+          <Button variant="plain" onClick={() => setConfirm("remove")} disabled={isRunning} label="Remove from this list">
+            <Trash2 size={15} aria-hidden />
           </Button>
         </div>
       </div>
 
       <Progress value={percent(u.sent, u.bytes)} tone={finished ? "green" : isRunning ? "tint" : "amber"} />
 
-      <div className="t-caption tnum flex items-center gap-1.5 mt-2">
-        {isRunning && <span className="dot dot-amber breathing" aria-hidden />}
-        {status}
-        {isRunning && progress?.already_there ? (
-          <span style={{ color: "var(--fg-tertiary)" }}>
-            · {progress.already_there.toLocaleString()} already in Drive
-          </span>
-        ) : null}
-      </div>
-
-      <div className="grid grid-cols-4 gap-4 mt-3">
-        <Stat label="Sent" value={bytes(u.sent)} />
-        <Stat label="Total" value={bytes(u.bytes)} />
-        <Stat label="Speed" value={rate(speed)} tone={isRunning ? "amber" : undefined} />
-        <Stat label="Remaining" value={isRunning ? eta(remaining, speed) : "—"} />
+      <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 mt-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 t-body">
+          <Figure value={bytes(u.sent)} label={`of ${bytes(u.bytes)} sent`} />
+          {isRunning && (
+            <>
+              <Figure value={rate(speed)} tone="amber" />
+              <Figure value={eta(remaining, speed)} label="left" />
+            </>
+          )}
+        </div>
+        <div className="t-caption tnum flex items-center gap-1.5">
+          {isRunning && <span className="dot dot-amber breathing" aria-hidden />}
+          {status}
+          {isRunning && progress?.already_there ? (
+            <span>· {progress.already_there.toLocaleString()} already in Drive</span>
+          ) : null}
+        </div>
       </div>
 
       {/* Destructive actions confirm, and the copy says exactly what survives. */}
@@ -512,7 +519,7 @@ function UploadCard({
           aria-label={confirm === "stop" ? "Confirm stop" : "Confirm removal"}
           className="mt-3 pt-3 border-t border-[color:var(--hairline)] flex items-center gap-3"
         >
-          <span className="text-sm flex-1">
+          <span className="t-body flex-1">
             {confirm === "stop"
               ? "Stop and discard partial progress? Files already in Drive stay there; half-sent files start over next time. Use Pause to keep them."
               : "Remove this upload from the list? Nothing is deleted from Drive or from this computer."}
@@ -536,7 +543,7 @@ function UploadCard({
           <button
             onClick={() => setShowFiles((v) => !v)}
             aria-expanded={showFiles}
-            className="t-caption hover:text-[var(--fg)] transition-colors duration-150"
+            className="pressable btn-plain t-caption h-6 px-1.5 -ml-1.5 rounded-[var(--r-sm)]"
           >
             {showFiles ? "Hide files" : `Show files (${u.files.toLocaleString()})`}
           </button>
@@ -547,12 +554,13 @@ function UploadCard({
   );
 }
 
+/** Tones here colour 11px text, so they are the darker, readable set. */
 const FILE_STATE: Record<UploadFileRow["state"], { label: string; tone: string }> = {
-  uploading: { label: "Uploading", tone: "var(--amber)" },
-  pending: { label: "Waiting", tone: "var(--fg-tertiary)" },
-  complete: { label: "In Drive", tone: "var(--green)" },
-  failed: { label: "Failed", tone: "var(--red)" },
-  skipped: { label: "Skipped", tone: "var(--fg-tertiary)" },
+  uploading: { label: "Uploading", tone: "var(--amber-text)" },
+  pending: { label: "Waiting", tone: "var(--fg-secondary)" },
+  complete: { label: "In Drive", tone: "var(--green-text)" },
+  failed: { label: "Failed", tone: "var(--red-text)" },
+  skipped: { label: "Skipped", tone: "var(--fg-secondary)" },
 };
 
 /** Per-file state, virtualized: an upload of a camera card is thousands of rows. */
