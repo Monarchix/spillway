@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Link2, FolderSearch, FileWarning, ScanSearch, Check } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 
 import { api, errorMessage, onScanProgress, type ScanPreview, type TreeNode } from "../api";
-import { Button, Card, Field, Input, Stat, ErrorBanner, Skeleton } from "../components/ui";
+import { Button, Card, Field, Input, ErrorBanner, Meta, Page, Skeleton } from "../components/ui";
+import { Figure } from "../components/extra";
 import { TreePicker, pathsWhere, selectedBytes, selectedCount } from "../components/Tree";
 import {
   buildIndex,
@@ -13,7 +14,7 @@ import {
   type LocalIndex,
 } from "../lib/localMatch";
 import { bytes } from "../lib/format";
-import { settle, listItem } from "../lib/motion";
+import { listItem } from "../lib/motion";
 
 /**
  * What the Add-link form was holding when you last left it.
@@ -190,14 +191,68 @@ export function AddLink({
     [preview, localIndex],
   );
 
-  return (
-    <div className="flex-1 overflow-auto px-4 py-3">
-      <h1 className="t-display mb-3">Add a Drive link</h1>
+  const counts = preview ?? live;
 
-      <div className="grid gap-2.5 max-w-3xl pb-6">
+  return (
+    <Page
+      title="Add a Drive link"
+      meta={
+        scanning ? (
+          <span className="flex items-center gap-1.5 min-w-0">
+            <span className="dot dot-amber breathing" aria-hidden />
+            <Meta
+              items={[
+                "Reading Drive…",
+                `${counts.folders.toLocaleString()} folders`,
+                `${counts.files.toLocaleString()} files`,
+                `${bytes(counts.bytes)} so far`,
+              ]}
+            />
+          </span>
+        ) : preview ? (
+          <Meta
+            items={[
+              `${preview.folders.toLocaleString()} folders`,
+              `${preview.files.toLocaleString()} files`,
+              bytes(preview.bytes),
+              preview.google_docs > 0 && `${preview.google_docs.toLocaleString()} Google Docs`,
+            ]}
+          />
+        ) : (
+          "Paste a folder or file link, then choose what to download."
+        )
+      }
+      footer={
+        // The commit bar stays put under the picker, so the number you press is
+        // always the number you just finished adjusting.
+        preview && (
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 t-body">
+                <Figure value={bytes(chosenBytes)} label="selected" />
+                <span className="t-caption tnum ml-3">
+                  {chosenCount.toLocaleString()} of{" "}
+                  {(preview.files + preview.google_docs).toLocaleString()} items
+                </span>
+              </div>
+              <Button
+                variant="primary"
+                onClick={create}
+                loading={creating}
+                disabled={!root || chosenCount === 0}
+                title={!root ? "Choose where to save first" : undefined}
+              >
+                Download
+              </Button>
+            </div>
+          </Card>
+        )
+      }
+    >
+      <div className="grid gap-2.5">
         <Card>
           <div className="flex gap-2 items-start">
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <Field
                 label="Google Drive link"
                 hint="A folder or file link. Public “anyone with the link” folders work without signing in."
@@ -213,76 +268,64 @@ export function AddLink({
               </Field>
             </div>
             <div className="pt-[22px]">
-              <Button variant="primary" onClick={scan} loading={scanning}>
-                <Link2 size={13} aria-hidden />
+              {/* The one blue button until there is something to download. */}
+              <Button variant={preview ? "secondary" : "primary"} onClick={scan} loading={scanning}>
                 Scan
               </Button>
             </div>
           </div>
+
+          {scanning && (
+            <div className="mt-3 flex flex-col gap-1.5" aria-hidden>
+              <Skeleton className="h-2.5 w-2/3" />
+              <Skeleton className="h-2.5 w-1/2" />
+            </div>
+          )}
+
+          {preview && (preview.google_docs > 0 || preview.skipped > 0 || preview.errors.length > 0) && (
+            <div className="mt-3 pt-3 grid gap-1.5" style={{ borderTop: "1px solid var(--hairline)" }}>
+              {preview.google_docs > 0 && (
+                <p className="t-caption">
+                  Docs, Sheets and Slides have no size until they are converted. They are exported
+                  to Office formats and are not counted in the total.
+                </p>
+              )}
+              {preview.skipped > 0 && (
+                <p className="t-caption flex items-start gap-1.5">
+                  <AlertTriangle
+                    size={13}
+                    className="mt-px shrink-0"
+                    style={{ color: "var(--amber)" }}
+                    aria-hidden
+                  />
+                  {preview.skipped.toLocaleString()} item(s) are visible but not downloadable. They
+                  will be skipped, not silently lost.
+                </p>
+              )}
+              {preview.errors.map((e, i) => (
+                <ErrorBanner message={e} key={i} />
+              ))}
+            </div>
+          )}
         </Card>
-
-        {(scanning || preview) && (
-          <Card>
-            <div className="flex items-center justify-between mb-3">
-              <span className="t-label">{scanning ? "Reading Drive…" : "Size calculated"}</span>
-              {scanning && <span className="t-caption">folders arrive as they come back</span>}
-            </div>
-            <div className="grid grid-cols-4 gap-4">
-              <Stat label="Folders" value={(preview?.folders ?? live.folders).toLocaleString()} />
-              <Stat label="Files" value={(preview?.files ?? live.files).toLocaleString()} />
-              <Stat label="Total size" value={bytes(preview?.bytes ?? live.bytes)} />
-              <Stat
-                label="Google Docs"
-                value={(preview?.google_docs ?? live.google_docs).toLocaleString()}
-                tone="amber"
-              />
-            </div>
-
-            {scanning && (
-              <div className="mt-3 flex flex-col gap-1.5">
-                <Skeleton className="h-2.5 w-2/3" />
-                <Skeleton className="h-2.5 w-1/2" />
-              </div>
-            )}
-
-            {preview && preview.google_docs > 0 && (
-              <p className="t-caption mt-3">
-                Docs, Sheets and Slides have no size until they are converted. They are exported to
-                Office formats and are not counted above.
-              </p>
-            )}
-
-            {preview && preview.skipped > 0 && (
-              <p className="t-caption mt-2 flex items-start gap-1.5">
-                <FileWarning size={13} className="mt-0.5 shrink-0" aria-hidden />
-                {preview.skipped.toLocaleString()} item(s) are visible but not downloadable. They
-                will be skipped, not silently lost.
-              </p>
-            )}
-
-            {preview?.errors.map((e, i) => (
-              <div className="mt-2" key={i}>
-                <ErrorBanner message={e} />
-              </div>
-            ))}
-          </Card>
-        )}
 
         {preview && (
           <>
             <Card>
-              <div className="grid grid-cols-[1fr_auto] gap-2.5 items-end">
+              <div className="grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-3">
                 <Field label="Name" hint="How this appears in your library.">
                   <Input value={name} onChange={setName} />
                 </Field>
-                <div />
-                <Field label="Save to" hint="Files land here with their folder structure intact.">
-                  <Input value={root} onChange={setRoot} mono placeholder="Choose a folder…" />
-                </Field>
-                <Button onClick={pickFolder}>
-                  <FolderSearch size={13} aria-hidden />
-                  Browse
-                </Button>
+                <div className="flex gap-2 items-start min-w-0">
+                  <div className="flex-1 min-w-0">
+                    <Field label="Save to" hint="Files land here with their folder structure intact.">
+                      <Input value={root} onChange={setRoot} mono placeholder="Choose a folder…" />
+                    </Field>
+                  </div>
+                  <div className="pt-[22px]">
+                    <Button onClick={pickFolder}>Browse</Button>
+                  </div>
+                </div>
               </div>
             </Card>
 
@@ -313,32 +356,10 @@ export function AddLink({
               totalBytes={preview.bytes}
               chosenBytes={chosenBytes}
             />
-
-            {/* The commit bar sits below the picker, so the number you press is
-                the number you just finished adjusting. */}
-            <Card>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="tnum t-title">{bytes(chosenBytes)}</div>
-                  <div className="t-caption">
-                    {chosenCount.toLocaleString()} of{" "}
-                    {(preview.files + preview.google_docs).toLocaleString()} items selected
-                  </div>
-                </div>
-                <Button
-                  variant="primary"
-                  onClick={create}
-                  loading={creating}
-                  disabled={!root || chosenCount === 0}
-                >
-                  Download
-                </Button>
-              </div>
-            </Card>
           </>
         )}
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -369,21 +390,18 @@ function ExistingCheck({
     <Card>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="t-label flex items-center gap-1.5">
-            <ScanSearch size={14} style={{ color: "var(--tint)" }} aria-hidden />
-            Check what you already have
-          </div>
-          <p className="t-caption mt-1 max-w-md">
-            Searches a folder and every subfolder, marks each file green or red, and deselects the
-            ones already on disk — so only what is missing gets downloaded.
+          <div className="t-label">Check what you already have</div>
+          <p className="t-caption mt-0.5 max-w-lg">
+            Searches a folder and every subfolder, marks each file as on disk or missing, and
+            deselects the ones you already have, so only what is missing gets downloaded.
           </p>
         </div>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex gap-1.5 shrink-0">
           <Button onClick={onPickAndCheck} loading={checking}>
             Choose folder…
           </Button>
           {root && (
-            <Button variant="primary" onClick={onCheck} loading={checking}>
+            <Button onClick={onCheck} loading={checking}>
               Search destination
             </Button>
           )}
@@ -397,31 +415,29 @@ function ExistingCheck({
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="mt-3.5 pt-3.5"
+            className="mt-3 pt-3"
             style={{ borderTop: "1px solid var(--hairline)" }}
           >
-            <div className="t-caption mono truncate mb-2.5 selectable">
-              {index.count.toLocaleString()} files found in {checkedPath}
-            </div>
-            <div className="grid grid-cols-4 gap-4">
-              <Stat
-                label="Already downloaded"
+            <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 t-body">
+              <Figure
                 value={(summary.downloaded + summary.elsewhere).toLocaleString()}
+                label="already downloaded"
                 tone="green"
               />
-              <Stat label="Not downloaded" value={summary.missing.toLocaleString()} tone="red" />
-              <Stat
-                label="Incomplete"
-                value={summary.partial.toLocaleString()}
-                tone={summary.partial > 0 ? "amber" : undefined}
-              />
-              <Stat label="Still to fetch" value={bytes(summary.missingBytes)} />
+              <Figure value={summary.missing.toLocaleString()} label="not downloaded" tone="red" />
+              {summary.partial > 0 && (
+                <Figure value={summary.partial.toLocaleString()} label="incomplete" tone="amber" />
+              )}
+              <Figure value={bytes(summary.missingBytes)} label="still to fetch" />
+            </div>
+            <div className="t-caption truncate mt-1 selectable" title={checkedPath}>
+              {index.count.toLocaleString()} files found in {checkedPath}
             </div>
 
             {summary.savedBytes > 0 && (
-              <p className="t-caption mt-3 flex items-center gap-1.5" style={{ color: "var(--green)" }}>
-                <Check size={13} aria-hidden />
-                {bytes(summary.savedBytes)} already on disk — deselected, so it will not be
+              <p className="t-caption mt-2.5 flex items-center gap-1.5" style={{ color: "var(--green-text)" }}>
+                <CheckCircle2 size={13} aria-hidden />
+                {bytes(summary.savedBytes)} already on disk. Deselected, so it will not be
                 downloaded again.
               </p>
             )}
@@ -432,8 +448,8 @@ function ExistingCheck({
               </p>
             )}
             {summary.partial > 0 && (
-              <p className="t-caption mt-1.5" style={{ color: "var(--amber)" }}>
-                {summary.partial.toLocaleString()} file(s) are on disk at the wrong size — probably
+              <p className="t-caption mt-1.5" style={{ color: "var(--amber-text)" }}>
+                {summary.partial.toLocaleString()} file(s) are on disk at the wrong size, probably
                 a half-finished copy. Those stay selected so they get fetched properly.
               </p>
             )}
@@ -520,7 +536,7 @@ function SelectionPanel({
         <TreePicker root={tree} excluded={excluded} onChange={onChange} localIndex={localIndex} />
       </div>
 
-      <p className="t-caption px-3.5 py-2.5" style={{ borderTop: "1px solid var(--hairline)" }}>
+      <p className="t-caption px-3.5 py-2" style={{ borderTop: "1px solid var(--hairline)" }}>
         Folders left ticked keep collecting files added to them in Drive on later syncs. Unticked
         ones are skipped entirely.
       </p>
@@ -538,17 +554,8 @@ function Chip({
   accent?: boolean;
 }) {
   return (
-    <motion.button
-      onClick={onClick}
-      whileTap={{ scale: 0.95 }}
-      transition={settle}
-      className="pressable t-caption h-6 px-2.5 rounded-full"
-      style={{
-        color: accent ? "white" : "var(--fg)",
-        background: accent ? "var(--tint)" : "var(--fill)",
-      }}
-    >
+    <button type="button" onClick={onClick} data-accent={accent ? "true" : undefined} className="pressable chip">
       {children}
-    </motion.button>
+    </button>
   );
 }

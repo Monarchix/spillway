@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Activity, CalendarClock, Clock, FolderInput, HardDrive, Pause, Play, RotateCw } from "lucide-react";
+import { Activity, AlertCircle } from "lucide-react";
 
 import {
   api,
@@ -17,7 +17,8 @@ import {
   type JobView,
   type SpaceCheck,
 } from "../api";
-import { Button, Card, EmptyState, Progress, Stat } from "../components/ui";
+import { Button, Card, EmptyState, Notice, Page, Progress, SearchField } from "../components/ui";
+import { Figure, Select } from "../components/extra";
 import {
   buildRows,
   ContextMenu,
@@ -383,11 +384,13 @@ export function Transfers({
 
   if (jobs.length === 0) {
     return (
-      <EmptyState
-        icon={<Activity size={38} />}
-        title="Nothing transferring"
-        body="Add a Drive link and start a sync — progress, speed and per-file status show up here."
-      />
+      <Page title="Transfers" meta="Nothing here yet" scroll={false}>
+        <EmptyState
+          icon={<Activity size={26} />}
+          title="Nothing transferring"
+          body="Add a Drive link and start a sync. Progress, speed and per-file status show up here."
+        />
+      </Page>
     );
   }
 
@@ -452,338 +455,282 @@ export function Transfers({
         ? `${progress.done_files.toLocaleString()} of ${progress.total_files.toLocaleString()} items`
         : "Starting…";
 
+  const speed = isRunning ? (progress?.bytes_per_sec ?? 0) : 0;
+  const connections = isRunning
+    ? (progress?.active_files ?? 0) - (progress?.moving_files ?? 0) - (progress?.waiting_files ?? 0)
+    : 0;
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col px-4 py-3 gap-2.5">
-      <ContextMenu />
-
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="t-display">Transfers</h1>
-        {jobs.length > 1 && (
-          <select
-            value={job.id}
-            onChange={(e) => onSelect(Number(e.target.value))}
-            className="h-8 px-2 rounded-[var(--r-md)] t-label"
-            style={{ background: "var(--fill)", color: "var(--fg)", border: "none", maxWidth: 320 }}
-            aria-label="Select job"
-          >
-            {jobs.map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-
-      <Card>
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div className="min-w-0">
-            <div className="t-title truncate">{job.name}</div>
-            <div className="t-caption tnum flex items-center gap-1.5">
-              {isRunning && <span className="dot dot-amber breathing" aria-hidden />}
-              {status}
-            </div>
-            <div className="t-caption truncate" title={job.root_path}>
-              {notice ?? `Saving to ${job.root_path}`}
-            </div>
-          </div>
-
-          {/* Cancelling is permanent by design, so a queue emptied by mistake had
-              no way back short of deleting the job and starting over. Shown only
-              when there is something stuck, and it says how much. */}
-          {stuck > 0 && !moving && (
-            <Button
-              onClick={retryAll}
-              title={`Put ${stuck} cancelled or failed ${stuck === 1 ? "file" : "files"} back in the queue`}
-            >
-              <RotateCw size={13} aria-hidden />
-              Try again ({stuck})
-            </Button>
-          )}
-
-          <Button
-            onClick={changeFolder}
-            disabled={moving !== null}
-            title={`Saving to ${job.root_path}. Pick a new folder: what is downloaded so far is copied there (the old folder is kept) and the transfer carries on.`}
-          >
-            <FolderInput size={13} aria-hidden />
-            Change folder
-          </Button>
-
-          {moving ? null : isRunning ? (
-            <Button onClick={() => onPause(job.id)} title="Stop now; progress is kept for resume">
-              <Pause size={13} aria-hidden />
-              Pause
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              onClick={() => onStart(job.id)}
-              title="Check Drive and fetch whatever is missing"
-            >
-              <Play size={13} aria-hidden />
-              {progress ? "Resume" : "Start"}
-            </Button>
-          )}
-        </div>
-
-        <Progress value={percent(done, total)} tone={isRunning ? "tint" : "green"} />
-
-        <div className="grid grid-cols-5 gap-4 mt-3.5">
-          <Stat label={isCopying ? "Transferred" : "Downloaded"} value={bytes(done)} />
-          <Stat label="Total" value={bytes(total)} />
-          <Stat
-            label="Speed"
-            value={rate(isRunning ? (progress?.bytes_per_sec ?? 0) : 0)}
-            tone={isRunning ? "amber" : undefined}
+    <Page
+      title="Transfers"
+      scroll={false}
+      meta={
+        <span className="flex items-center gap-1.5 min-w-0">
+          {isRunning && <span className="dot dot-amber breathing" aria-hidden />}
+          <span className="truncate">{status}</span>
+        </span>
+      }
+      actions={
+        jobs.length > 1 && (
+          <Select
+            value={String(job.id)}
+            onChange={(v) => onSelect(Number(v))}
+            options={jobs.map((j) => ({ value: String(j.id), label: j.name }))}
+            label="Select job"
+            className="max-w-[260px]"
           />
-          <Stat
-            label="Remaining"
-            value={isRunning ? eta(remaining, progress?.bytes_per_sec ?? 0) : "—"}
-          />
-          <Stat
-            label={isCopying ? "Working on" : "Connections"}
-            value={String(
-              isRunning
-                ? (progress?.active_files ?? 0) -
-                    (progress?.moving_files ?? 0) -
-                    (progress?.waiting_files ?? 0)
-                : 0,
-            )}
-          />
-        </div>
+        )
+      }
+    >
+      {/* Everything above the list keeps its height; if a short window cannot
+          hold it all, this column scrolls rather than squashing a card. */}
+      <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto">
+        <ContextMenu />
 
-        {/* Finished files waiting for, or in, the copy out of the temp folder.
-            Without this a file sat at 100% for minutes and looked stuck. */}
-        {isRunning && (progress?.moving_files ?? 0) + (progress?.waiting_files ?? 0) > 0 && (
-          <div className="mt-3 t-caption tnum">
-            {plural(progress?.moving_files ?? 0, "finished file")} moving from the temp folder
-            {(progress?.waiting_files ?? 0) > 0 &&
-              ` · ${plural(progress?.waiting_files ?? 0, "more")} waiting to move`}
-          </div>
-        )}
-
-        {/* A run that finds the same files in another job copies them off disk
-            instead of pulling them again. That is a different — and much faster —
-            thing than downloading, and the numbers above are unreadable without
-            saying which one is happening. */}
-        {isCopying && (
-          <div className="mt-3 t-caption tnum">
-            {bytes(copied)} of {bytes(copyTotal)} copied from a local copy already in your
-            library
-            {downloaded > 0 ? ` · ${bytes(downloaded)} downloaded from Drive` : " · nothing to download"}
-          </div>
-        )}
-
-        {scan ? (
-          <div className="mt-3 t-caption tnum">
-            {scan.folders.toLocaleString()} folders · {scan.files.toLocaleString()} files ·{" "}
-            {bytes(scan.bytes)} found so far
-          </div>
-        ) : (
-          <Sparkline values={history} />
-        )}
-      </Card>
-
-      {/* The schedule paused things by itself; without saying so, a stopped job
-          at 7 a.m. looks like a bug. */}
-      {!windowOpen && (
-        <Card>
-          <div className="flex items-start gap-2.5">
-            <CalendarClock size={15} className="mt-0.5 shrink-0" style={{ color: "var(--amber)" }} aria-hidden />
+        <Card className="shrink-0">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="t-label" style={{ color: "var(--amber)" }}>
-                Outside the transfer window
+              <div className="t-title truncate">{job.name}</div>
+              <div className="t-caption truncate mt-0.5" title={job.root_path}>
+                {notice ?? `Saving to ${job.root_path}`}
               </div>
-              <p className="t-caption mt-0.5">
-                Paused until the window opens again, when they pick up automatically. Progress is
-                kept. Change or turn off the schedule in Settings to run now.
-              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Cancelling is permanent by design, so a queue emptied by mistake had
+                  no way back short of deleting the job and starting over. Shown only
+                  when there is something stuck, and it says how much. */}
+              {stuck > 0 && !moving && (
+                <Button
+                  onClick={retryAll}
+                  title={`Put ${stuck} cancelled or failed ${stuck === 1 ? "file" : "files"} back in the queue`}
+                >
+                  Try again ({stuck})
+                </Button>
+              )}
+
+              <Button
+                onClick={changeFolder}
+                disabled={moving !== null}
+                title={`Saving to ${job.root_path}. Pick a new folder: what is downloaded so far is copied there (the old folder is kept) and the transfer carries on.`}
+              >
+                Change folder
+              </Button>
+
+              {moving ? null : isRunning ? (
+                <Button onClick={() => onPause(job.id)} title="Stop now; progress is kept for resume">
+                  Pause
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  onClick={() => onStart(job.id)}
+                  title="Check Drive and fetch whatever is missing"
+                >
+                  {progress ? "Resume" : "Start"}
+                </Button>
+              )}
             </div>
           </div>
-        </Card>
-      )}
 
-      {/* Many chunks written at once to a spinning or USB drive keep it
-          seeking: 20 MB/s on a drive that copies at 120. Said before it
-          crawls rather than left for the user to discover overnight. */}
-      {space &&
-        !space.temp_set &&
-        (space.dest_drive === "hdd" || space.dest_drive === "usb") && (
-          <Card>
-            <div className="flex items-start gap-2.5">
-              <HardDrive size={15} className="mt-0.5 shrink-0" style={{ color: "var(--amber)" }} aria-hidden />
-              <div className="min-w-0">
-                <div className="t-label" style={{ color: "var(--amber)" }}>
-                  {space.dest_drive === "hdd"
-                    ? "This job downloads straight to a hard drive"
-                    : "This job downloads straight to a USB drive"}
-                </div>
-                <p className="t-caption mt-0.5">
-                  {space.dest_drive === "hdd"
-                    ? "Many pieces written at once make it seek instead of write, which can cut the speed to a fifth."
-                    : "If it is a hard drive, many pieces written at once make it seek instead of write, which can cut the speed to a fifth."}{" "}
-                  Set a Temp folder on an internal SSD in Settings, then pause and start the job:
-                  files download there and go to this drive in one straight copy each.
-                </p>
-              </div>
+          <div className="mt-3">
+            <Progress value={percent(done, total)} tone={isRunning ? "tint" : "green"} />
+          </div>
+
+          {/* One line of figures rather than five tiles: the same numbers, a
+              third of the height, and nothing to show when nothing is moving. */}
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-x-5 gap-y-1 t-body">
+            <Figure
+              value={bytes(done)}
+              label={`of ${bytes(total)} ${isCopying ? "transferred" : "downloaded"}`}
+            />
+            {isRunning && (
+              <>
+                <Figure value={rate(speed)} tone="amber" />
+                <Figure value={eta(remaining, speed)} label="left" />
+                <Figure value={connections} label={isCopying ? "in progress" : connections === 1 ? "connection" : "connections"} />
+              </>
+            )}
+          </div>
+
+          {/* Finished files waiting for, or in, the copy out of the temp folder.
+              Without this a file sat at 100% for minutes and looked stuck. */}
+          {isRunning && (progress?.moving_files ?? 0) + (progress?.waiting_files ?? 0) > 0 && (
+            <div className="mt-2 t-caption tnum">
+              {plural(progress?.moving_files ?? 0, "finished file")} moving from the temp folder
+              {(progress?.waiting_files ?? 0) > 0 &&
+                ` · ${plural(progress?.waiting_files ?? 0, "more")} waiting to move`}
+            </div>
+          )}
+
+          {/* A run that finds the same files in another job copies them off disk
+              instead of pulling them again. That is a different — and much faster —
+              thing than downloading, and the numbers above are unreadable without
+              saying which one is happening. */}
+          {isCopying && (
+            <div className="mt-2 t-caption tnum">
+              {bytes(copied)} of {bytes(copyTotal)} copied from a local copy already in your
+              library
+              {downloaded > 0 ? ` · ${bytes(downloaded)} downloaded from Drive` : " · nothing to download"}
+            </div>
+          )}
+
+          {scan ? (
+            <div className="mt-2 t-caption tnum">
+              {scan.folders.toLocaleString()} folders · {scan.files.toLocaleString()} files ·{" "}
+              {bytes(scan.bytes)} found so far
+            </div>
+          ) : (
+            <Sparkline values={history} />
+          )}
+        </Card>
+
+        {/* The schedule paused things by itself; without saying so, a stopped job
+            at 7 a.m. looks like a bug. */}
+        {!windowOpen && (
+          <Notice tone="amber" title="Outside the transfer window">
+            Paused until the window opens again, when they pick up automatically. Progress is kept.
+            Change or turn off the schedule in Settings to run now.
+          </Notice>
+        )}
+
+        {/* Many chunks written at once to a spinning or USB drive keep it
+            seeking: 20 MB/s on a drive that copies at 120. Said before it
+            crawls rather than left for the user to discover overnight. */}
+        {space && !space.temp_set && (space.dest_drive === "hdd" || space.dest_drive === "usb") && (
+          <Notice
+            tone="amber"
+            title={
+              space.dest_drive === "hdd"
+                ? "This job downloads straight to a hard drive"
+                : "This job downloads straight to a USB drive"
+            }
+          >
+            {space.dest_drive === "hdd"
+              ? "Many pieces written at once make it seek instead of write, which can cut the speed to a fifth."
+              : "If it is a hard drive, many pieces written at once make it seek instead of write, which can cut the speed to a fifth."}{" "}
+            Set a Temp folder on an internal SSD in Settings, then pause and start the job: files
+            download there and go to this drive in one straight copy each.
+          </Notice>
+        )}
+
+        {space && !space.temp_enough && space.temp_free_bytes !== null && (
+          <Notice tone="red" title="Not enough space in the temp folder">
+            The biggest files that can be in the temp folder at once need{" "}
+            {bytes(space.temp_needed_bytes)}, and its drive has {bytes(space.temp_free_bytes)} free.
+            Free up space there, lower "Files at once" or "Files moved at once", or pick another
+            temp folder in Settings.
+          </Notice>
+        )}
+
+        {/* Checked before the volume fills, not discovered eight hours in when
+            every remaining file starts failing with an opaque I/O error. */}
+        {space && !space.enough && (
+          <Notice tone="red" title="Not enough space">
+            {bytes(space.needed_bytes)} still to download, {bytes(space.free_bytes)} free. Free up
+            space or deselect folders. Otherwise this fills the drive and every remaining file
+            fails.
+          </Notice>
+        )}
+
+        {failures.length > 0 && (
+          <IssuesPanel
+            failures={failures}
+            retryable={retryable}
+            autoRetry={autoRetry}
+            onToggleAutoRetry={() => setAutoRetry((v) => !v)}
+            nextRetry={nextRetry}
+            onRetryNow={() => job && !moving && onStart(job.id)}
+            disabled={isRunning}
+          />
+        )}
+
+        {/* In flight, pinned. On a job this size the four files actually moving
+            are otherwise somewhere around row 6,000. */}
+        {inFlight.length > 0 && !flatMode && (
+          <Card pad={false} className="shrink-0">
+            <div className="px-3.5 py-2 group-label" style={{ borderBottom: "1px solid var(--hairline)" }}>
+              In flight
+            </div>
+            <div style={{ maxHeight: ROW_HEIGHT * 4, overflowY: "auto" }}>
+              <PlainFileRows files={inFlight} speeds={speeds} actions={actions} />
             </div>
           </Card>
         )}
 
-      {space && !space.temp_enough && space.temp_free_bytes !== null && (
-        <Card>
-          <div className="flex items-start gap-2.5">
-            <HardDrive size={15} className="mt-0.5 shrink-0" style={{ color: "var(--red)" }} aria-hidden />
-            <div className="min-w-0">
-              <div className="t-label" style={{ color: "var(--red)" }}>
-                Not enough space in the temp folder
-              </div>
-              <p className="t-caption mt-0.5">
-                The biggest files that can be in the temp folder at once need{" "}
-                {bytes(space.temp_needed_bytes)}, and its drive has {bytes(space.temp_free_bytes)}{" "}
-                free. Free up space there, lower "Files at once" or "Files moved at once", or pick
-                another temp folder in Settings.
-              </p>
+        <Card className="flex-1 min-h-[132px] flex flex-col overflow-hidden" pad={false}>
+          <div
+            className="flex items-center gap-2 px-3.5 py-2"
+            style={{ borderBottom: "1px solid var(--hairline)" }}
+          >
+            <div className="flex gap-1 shrink-0" role="tablist" aria-label="Filter by state">
+              {CHIPS.map((c) => (
+                <button
+                  key={c.id}
+                  role="tab"
+                  aria-selected={chip === c.id}
+                  onClick={() => setChip(c.id)}
+                  className="chip"
+                >
+                  {c.label}
+                </button>
+              ))}
             </div>
-          </div>
-        </Card>
-      )}
 
-      {space && !space.enough && (
-        <Card>
-          {/* Checked before the volume fills, not discovered eight hours in when
-              every remaining file starts failing with an opaque I/O error. */}
-          <div className="flex items-start gap-2.5">
-            <HardDrive size={15} className="mt-0.5 shrink-0" style={{ color: "var(--red)" }} aria-hidden />
-            <div className="min-w-0">
-              <div className="t-label" style={{ color: "var(--red)" }}>
-                Not enough space
-              </div>
-              <p className="t-caption mt-0.5">
-                {bytes(space.needed_bytes)} still to download, {bytes(space.free_bytes)} free. Free
-                up space or deselect folders — otherwise this fills the drive and every remaining
-                file fails.
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
+            <SearchField value={filter} onChange={setFilter} placeholder="Search files…" label="Search files" />
 
-      {failures.length > 0 && (
-        <IssuesPanel
-          failures={failures}
-          retryable={retryable}
-          autoRetry={autoRetry}
-          onToggleAutoRetry={() => setAutoRetry((v) => !v)}
-          nextRetry={nextRetry}
-          onRetryNow={() => job && !moving && onStart(job.id)}
-          disabled={isRunning}
-        />
-      )}
+            <span className="flex-1" />
 
-      {/* In flight, pinned. On a job this size the four files actually moving
-          are otherwise somewhere around row 6,000. */}
-      {inFlight.length > 0 && !flatMode && (
-        <Card pad={false}>
-          <div className="px-3.5 py-2 t-label" style={{ borderBottom: "1px solid var(--hairline)" }}>
-            In flight
-          </div>
-          <div style={{ maxHeight: ROW_HEIGHT * 5, overflowY: "auto" }}>
-            <PlainFileRows files={inFlight} speeds={speeds} actions={actions} />
-          </div>
-        </Card>
-      )}
+            <span className="t-caption tnum shrink-0">
+              {flatMode
+                ? `${rows.length.toLocaleString()} shown`
+                : `${folders.length.toLocaleString()} folders · ${trackedCount.toLocaleString()} files`}
+            </span>
 
-      <Card className="flex-1 min-h-0 flex flex-col" pad={false}>
-        <div
-          className="flex items-center gap-2 px-3.5 py-2"
-          style={{ borderBottom: "1px solid var(--hairline)" }}
-        >
-          <div className="flex gap-1 shrink-0" role="tablist" aria-label="Filter by state">
-            {CHIPS.map((c) => (
-              <button
-                key={c.id}
-                role="tab"
-                aria-selected={chip === c.id}
-                onClick={() => setChip(c.id)}
-                className="px-2 h-6 rounded-full t-caption transition-colors duration-150"
-                style={{
-                  background: chip === c.id ? "var(--tint)" : "var(--fill)",
-                  color: chip === c.id ? "white" : "var(--fg-secondary)",
-                }}
-              >
-                {c.label}
-              </button>
-            ))}
+            {!flatMode && (
+              <Select
+                size="sm"
+                value={sort}
+                onChange={(v) => setSort(v as Sort)}
+                options={SORTS.map((o) => ({ value: o.id, label: o.label }))}
+                label="Sort folders"
+                className="shrink-0"
+              />
+            )}
           </div>
 
-          <input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Search files…"
-            spellCheck={false}
-            className="flex-1 min-w-0 h-7 px-2 rounded-[var(--r-sm)] t-caption outline-none"
-            style={{ background: "var(--fill)", color: "var(--fg)", border: "none", userSelect: "text" }}
-            aria-label="Search files"
+          <FileList
+            rows={rows}
+            speeds={speeds}
+            actions={actions}
+            onToggleFolder={toggleFolder}
+            empty={
+              flatMode
+                ? "Nothing matches."
+                : "Nothing tracked yet. Press Start and this fills in as files are planned."
+            }
           />
 
-          {!flatMode && (
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as Sort)}
-              className="h-6 px-1.5 rounded-[var(--r-sm)] t-caption shrink-0"
-              style={{ background: "var(--fill)", color: "var(--fg-secondary)", border: "none" }}
-              aria-label="Sort folders"
-            >
-              {SORTS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <span className="t-caption tnum shrink-0">
-            {flatMode
-              ? `${rows.length.toLocaleString()} shown`
-              : `${folders.length.toLocaleString()} folders · ${trackedCount.toLocaleString()} files`}
-          </span>
-        </div>
-
-        <FileList
-          rows={rows}
-          speeds={speeds}
-          actions={actions}
-          onToggleFolder={toggleFolder}
-          empty={
-            flatMode
-              ? "Nothing matches."
-              : "Nothing tracked yet. Press Start and this fills in as files are planned."
-          }
-        />
-
-        <div
-          className="px-3.5 py-1.5 t-caption"
-          style={{ borderTop: "1px solid var(--hairline)", color: "var(--fg-tertiary)" }}
-        >
-          Right-click a row for Show in Explorer, Cancel, and Download next. Double-click a
-          finished file to open it.
-        </div>
-      </Card>
-    </div>
+          <div className="px-3.5 py-1.5 t-caption truncate" style={{ borderTop: "1px solid var(--hairline)" }}>
+            Right-click a row for Show in Explorer, Cancel, and Download next. Double-click a
+            finished file to open it.
+          </div>
+        </Card>
+      </div>
+    </Page>
   );
 }
 
 /** Throughput over the last minute. One sparkline does not justify a chart library. */
 function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return <div className="h-9 mt-3" />;
+  // A flat line of zeros says nothing; an idle or finished job shows no graph.
+  if (values.length < 2 || values.every((v) => v === 0)) return null;
   const max = Math.max(...values, 1);
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${100 - (v / max) * 100}`);
   const area = `0,100 ${pts.join(" ")} 100,100`;
 
   return (
-    <div className="mt-3">
+    <div className="mt-2.5">
       <svg
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
@@ -840,10 +787,11 @@ function IssuesPanel({
   const permanent = failures.length - retryable;
 
   return (
-    <Card pad={false}>
+    <Card pad={false} className="shrink-0">
       <div className="flex items-center gap-3 px-3.5 py-2.5">
         <div className="min-w-0 flex-1">
-          <div className="t-label" style={{ color: "var(--red)" }}>
+          <div className="t-label flex items-center gap-1.5" style={{ color: "var(--red-text)" }}>
+            <AlertCircle size={14} aria-hidden />
             {failures.length.toLocaleString()} issue{failures.length === 1 ? "" : "s"}
           </div>
           <div className="t-caption mt-0.5">
@@ -854,13 +802,19 @@ function IssuesPanel({
         </div>
 
         {retryable > 0 && (
-          <label className="flex items-center gap-1.5 t-caption shrink-0" title="Try locked files again every 90 minutes">
-            <input type="checkbox" checked={autoRetry} onChange={onToggleAutoRetry} />
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoRetry}
+            onClick={onToggleAutoRetry}
+            className="flex items-center gap-2 t-caption shrink-0 rounded-[var(--r-sm)]"
+            title="Try locked files again every 90 minutes"
+          >
             Auto-retry
-          </label>
+            <span className="switch" aria-checked={autoRetry} aria-hidden />
+          </button>
         )}
         <Button size="sm" onClick={onRetryNow} disabled={disabled}>
-          <RotateCw size={12} aria-hidden />
           Retry now
         </Button>
         <Button size="sm" variant="plain" onClick={() => setOpen((v) => !v)}>
@@ -869,11 +823,7 @@ function IssuesPanel({
       </div>
 
       {autoRetry && nextRetry && retryable > 0 && (
-        <div
-          className="px-3.5 pb-2.5 t-caption flex items-center gap-1.5"
-          style={{ color: "var(--fg-secondary)" }}
-        >
-          <Clock size={12} aria-hidden />
+        <div className="px-3.5 pb-2.5 -mt-1 t-caption tnum">
           Next automatic attempt around{" "}
           {new Date(nextRetry).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
         </div>
@@ -887,7 +837,7 @@ function IssuesPanel({
             animate="visible"
             exit="exit"
             style={{ borderTop: "1px solid var(--hairline)" }}
-            className="max-h-56 overflow-auto"
+            className="max-h-44 overflow-auto"
           >
             {failures.map((f) => (
               <div key={f.path} className="px-3.5 py-2" style={{ borderBottom: "1px solid var(--hairline)" }}>
@@ -897,7 +847,7 @@ function IssuesPanel({
                   </span>
                   <span
                     className="t-caption shrink-0"
-                    style={{ color: f.retryable ? "var(--amber)" : "var(--red)" }}
+                    style={{ color: f.retryable ? "var(--amber-text)" : "var(--red-text)" }}
                   >
                     {f.retryable ? "Will retry" : "Blocked"}
                   </span>

@@ -5,9 +5,6 @@ import {
   Plus,
   SlidersHorizontal,
   Activity,
-  KeyRound,
-  Play,
-  X,
   CloudUpload,
 } from "lucide-react";
 
@@ -26,7 +23,7 @@ import { Transfers } from "./screens/Transfers";
 import { SettingsScreen } from "./screens/Settings";
 import { Uploads } from "./screens/Uploads";
 import { Setup } from "./screens/Setup";
-import { Button, Card, ErrorBanner } from "./components/ui";
+import { Button, ErrorBanner, Notice } from "./components/ui";
 import { bytes } from "./lib/format";
 import { settle } from "./lib/motion";
 
@@ -178,7 +175,7 @@ export default function App() {
         aria-label="Main"
       >
         <div
-          className="flex items-center gap-2 px-3.5 shrink-0"
+          className="flex items-center gap-2 px-4 shrink-0"
           style={{ height: "var(--chrome-h)" }}
           data-tauri-drag-region
         >
@@ -198,7 +195,7 @@ export default function App() {
         </div>
 
         <LayoutGroup id="nav">
-          <div className="px-2 flex flex-col gap-0.5">
+          <div className="px-2 pt-1 flex flex-col gap-0.5">
             {NAV.map(({ id, label, icon: Icon }) => {
               const active = screen === id;
               return (
@@ -206,7 +203,7 @@ export default function App() {
                   key={id}
                   onClick={() => setScreen(id)}
                   aria-current={active ? "page" : undefined}
-                  className="pressable relative flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--r-md)] t-label"
+                  className="pressable nav-item relative flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--r-md)] t-label"
                   style={{ color: active ? "var(--tint)" : "var(--fg)" }}
                 >
                   {/* The selection is one element that moves between rows, so
@@ -219,40 +216,56 @@ export default function App() {
                       transition={settle}
                     />
                   )}
-                  <Icon size={15} className="relative shrink-0" aria-hidden />
-                  <span className="relative">{label}</span>
+                  <Icon
+                    size={15}
+                    className="relative shrink-0"
+                    style={{ color: active ? "var(--tint)" : "var(--fg-secondary)" }}
+                    aria-hidden
+                  />
+                  <span className="relative flex-1 text-left">{label}</span>
+                  {/* A transfer keeps running when you look elsewhere; the
+                      count says so from every screen. */}
+                  {id === "transfers" && running.size > 0 && (
+                    <span
+                      className="relative tnum t-caption px-1.5 rounded-full"
+                      style={{
+                        color: "var(--amber-text)",
+                        background: "color-mix(in srgb, var(--amber) 16%, transparent)",
+                      }}
+                      aria-label={`${running.size} running`}
+                    >
+                      {running.size}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
         </LayoutGroup>
 
-        <div className="mt-auto p-2">
-          <button
-            onClick={() => setScreen("setup")}
-            className="pressable flex items-center gap-2.5 w-full h-8 px-2.5 rounded-[var(--r-md)] t-label"
-          >
-            <KeyRound size={15} className="shrink-0" aria-hidden />
-            <span className="flex-1 text-left truncate">
-              {setup?.signed_in ? "Google account" : connected ? "Public links" : "Not connected"}
-            </span>
-            <span className={`dot ${connected ? "dot-green" : "dot-red"}`} aria-hidden />
-          </button>
-        </div>
+        <StatusFooter
+          jobs={jobs}
+          running={running}
+          setup={setup}
+          connected={connected}
+          onOpen={setScreen}
+        />
       </nav>
 
       <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        {/* Notices share the page frame: same edges, same width as the screen
+            under them. */}
         <AnimatePresence>
           {error && (
-            <div className="px-4 pt-3 shrink-0">
+            <Framed>
               <ErrorBanner message={error} onDismiss={() => setError(null)} />
-            </div>
+            </Framed>
           )}
         </AnimatePresence>
 
         <AnimatePresence>
           {interrupted.length > 0 && (
-            <div className="px-4 pt-3 shrink-0">
+            <Framed>
               <ResumeBanner
                 jobs={interrupted}
                 onResume={(id) => {
@@ -263,10 +276,10 @@ export default function App() {
                 }}
                 onDismiss={() => setInterrupted([])}
               />
-            </div>
+            </Framed>
           )}
           {clipboardLink && screen !== "add" && (
-            <div className="px-4 pt-3 shrink-0">
+            <Framed>
               <ClipboardBanner
                 link={clipboardLink}
                 onUse={() => {
@@ -275,7 +288,7 @@ export default function App() {
                 }}
                 onDismiss={() => setClipboardLink(null)}
               />
-            </div>
+            </Framed>
           )}
         </AnimatePresence>
 
@@ -352,6 +365,89 @@ export default function App() {
   );
 }
 
+/** Puts a notice on the same frame as the screens: 24 px edges, 1,080 px wide. */
+function Framed({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="px-6 pt-3 shrink-0">
+      <div className="mx-auto max-w-[1080px]">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Bottom of the sidebar: what Spillway is doing, and how it is connected to
+ * Google. Each line is one click from its details.
+ */
+function StatusFooter({
+  jobs,
+  running,
+  setup,
+  connected,
+  onOpen,
+}: {
+  jobs: JobView[];
+  running: ReadonlySet<number>;
+  setup: SetupStatus | null;
+  connected: boolean;
+  onOpen: (s: Screen) => void;
+}) {
+  const active = jobs.filter((j) => running.has(j.id));
+  const activity =
+    active.length > 0
+      ? {
+          dot: "dot-amber breathing",
+          title: "Downloading",
+          body: active.length === 1 ? active[0].name : `${active.length} folders`,
+          to: "transfers" as Screen,
+          hint: "Open Transfers",
+        }
+      : {
+          dot: connected ? "dot-green" : "",
+          title: "Ready",
+          body:
+            jobs.length > 0
+              ? `${jobs.length} ${jobs.length === 1 ? "folder" : "folders"} in the library`
+              : "Nothing in the library yet",
+          to: "library" as Screen,
+          hint: "Open Library",
+        };
+
+  // Not being connected on a fresh install is a step still to do, not a
+  // fault, so it is amber rather than red.
+  const account = setup?.signed_in
+    ? { dot: "dot-green", title: "Google account", body: "Private and public folders" }
+    : connected
+      ? { dot: "dot-green", title: "Public links", body: "API key only" }
+      : { dot: "dot-amber", title: "Not connected", body: "Connect to Google Drive" };
+
+  return (
+    <div className="mt-auto p-2 grid gap-0.5">
+      <button
+        onClick={() => onOpen(activity.to)}
+        className="pressable nav-item flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-[var(--r-md)] text-left"
+        title={activity.hint}
+      >
+        <span className={`dot ${activity.dot}`} aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="t-label block truncate">{activity.title}</span>
+          <span className="t-caption block truncate tnum">{activity.body}</span>
+        </span>
+      </button>
+      <button
+        onClick={() => onOpen("setup")}
+        className="pressable nav-item flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-[var(--r-md)] text-left"
+        title="Sign-in, API key and Google setup"
+      >
+        <span className={`dot ${account.dot}`} aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="t-label block truncate">{account.title}</span>
+          <span className="t-caption block truncate">{account.body}</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
 /** What was left half-done, and what resuming would save re-fetching. */
 function ResumeBanner({
   jobs,
@@ -363,36 +459,26 @@ function ResumeBanner({
   onDismiss: () => void;
 }) {
   return (
-    <Card>
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="t-label" style={{ color: "var(--amber)" }}>
-            {jobs.length === 1 ? "A transfer was interrupted" : `${jobs.length} transfers were interrupted`}
+    <Notice
+      tone="amber"
+      title={jobs.length === 1 ? "A transfer was interrupted" : `${jobs.length} transfers were interrupted`}
+      onDismiss={onDismiss}
+    >
+      Nothing was lost. Every finished chunk is still on disk and a resume picks up from there.
+      <div className="mt-2 grid gap-1.5">
+        {jobs.map((j) => (
+          <div key={j.id} className="flex items-center gap-3">
+            <span className="t-body truncate" style={{ color: "var(--fg)", fontWeight: 500 }}>
+              {j.name}
+            </span>
+            <span className="tnum flex-1 truncate">{bytes(j.resumable_bytes)} already downloaded</span>
+            <Button size="sm" variant="primary" onClick={() => onResume(j.id)}>
+              Resume
+            </Button>
           </div>
-          <p className="t-caption mt-0.5">
-            Nothing was lost — every finished chunk is still on disk and a resume picks up from
-            there.
-          </p>
-          <div className="mt-2 grid gap-1">
-            {jobs.map((j) => (
-              <div key={j.id} className="flex items-center gap-2">
-                <span className="t-body truncate flex-1">{j.name}</span>
-                <span className="t-caption tnum shrink-0">
-                  {bytes(j.resumable_bytes)} already downloaded
-                </span>
-                <Button size="sm" variant="primary" onClick={() => onResume(j.id)}>
-                  <Play size={12} aria-hidden />
-                  Resume
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-        <Button variant="plain" onClick={onDismiss} title="Dismiss">
-          <X size={14} aria-hidden />
-        </Button>
+        ))}
       </div>
-    </Card>
+    </Notice>
   );
 }
 
@@ -407,19 +493,17 @@ function ClipboardBanner({
   onDismiss: () => void;
 }) {
   return (
-    <Card>
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="t-label">A Drive link is on your clipboard</div>
-          <div className="t-caption truncate mono">{link}</div>
-        </div>
-        <Button variant="primary" onClick={onUse}>
+    <Notice
+      tone="tint"
+      title="A Drive link is on your clipboard"
+      actions={
+        <Button size="sm" variant="primary" onClick={onUse}>
           Add it
         </Button>
-        <Button variant="plain" onClick={onDismiss} title="Dismiss">
-          <X size={14} aria-hidden />
-        </Button>
-      </div>
-    </Card>
+      }
+      onDismiss={onDismiss}
+    >
+      <span className="block truncate selectable">{link}</span>
+    </Notice>
   );
 }

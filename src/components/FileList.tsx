@@ -31,14 +31,15 @@ import { settle } from "../lib/motion";
 
 export const ROW_HEIGHT = 32;
 
+/** Tones here colour 11px text, so they are the darker, readable set. */
 const STATE: Record<string, { label: string; tone: string }> = {
-  complete: { label: "Done", tone: "var(--green)" },
-  downloading: { label: "Downloading", tone: "var(--amber)" },
+  complete: { label: "Done", tone: "var(--green-text)" },
+  downloading: { label: "Downloading", tone: "var(--amber-text)" },
   // Downloaded, and being copied out of the temp folder or waiting its turn.
-  moving: { label: "Moving", tone: "var(--amber)" },
-  pending: { label: "Queued", tone: "var(--fg-tertiary)" },
-  failed: { label: "Failed", tone: "var(--red)" },
-  skipped: { label: "Skipped", tone: "var(--fg-tertiary)" },
+  moving: { label: "Moving", tone: "var(--amber-text)" },
+  pending: { label: "Queued", tone: "var(--fg-secondary)" },
+  failed: { label: "Failed", tone: "var(--red-text)" },
+  skipped: { label: "Skipped", tone: "var(--fg-secondary)" },
 };
 
 /** What the list renders: a folder header, or a file inside an open folder. */
@@ -132,7 +133,7 @@ function FolderHeader({
 
   return (
     <div
-      className="absolute left-0 w-full flex items-center gap-2.5 px-3 overflow-hidden cursor-default select-none"
+      className="absolute left-0 w-full flex items-center gap-2.5 px-3.5 overflow-hidden cursor-default select-none"
       style={{ height: ROW_HEIGHT, background: "var(--fill-subtle)" }}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -160,7 +161,7 @@ function FolderHeader({
         </motion.span>
         <span className="t-label truncate">{f.folder || "Top level"}</span>
         {row.prioritized && (
-          <Zap size={11} style={{ color: "var(--amber)" }} aria-label="Prioritized" />
+          <Zap size={11} className="shrink-0" style={{ color: "var(--amber)" }} aria-label="Downloads next" />
         )}
       </button>
 
@@ -169,10 +170,10 @@ function FolderHeader({
       </span>
       <span className="relative t-caption tnum shrink-0 w-20 text-right">{bytes(f.size)}</span>
       <span
-        className="relative t-caption tnum shrink-0 w-12 text-right"
-        style={{ color: f.failed > 0 ? "var(--red)" : undefined }}
+        className="relative t-caption tnum shrink-0 w-14 text-right"
+        style={{ color: f.failed > 0 ? "var(--red-text)" : undefined }}
       >
-        {f.failed > 0 ? `${f.failed} bad` : `${Math.round(pct)}%`}
+        {f.failed > 0 ? `${f.failed} failed` : `${Math.round(pct)}%`}
       </span>
     </div>
   );
@@ -189,7 +190,7 @@ function FileLine({
   speed?: number;
   actions: RowActions;
 }) {
-  const s = STATE[file.state] ?? { label: file.state, tone: "var(--fg-tertiary)" };
+  const s = STATE[file.state] ?? { label: file.state, tone: "var(--fg-secondary)" };
   const failed = file.state === "failed";
   const active = file.state === "downloading";
   const done = file.state === "complete" ? file.size : file.done;
@@ -203,8 +204,8 @@ function FileLine({
 
   return (
     <div
-      className="absolute left-0 w-full flex items-center gap-3 overflow-hidden"
-      style={{ height: ROW_HEIGHT, paddingLeft: nested ? 30 : 14, paddingRight: 14 }}
+      className="row absolute left-0 w-full flex items-center gap-3 overflow-hidden"
+      style={{ height: ROW_HEIGHT, paddingLeft: nested ? 32 : 14, paddingRight: 14 }}
       // Only finished files open. Launching a half-written .part would hand the
       // user a corrupt video and no explanation.
       onDoubleClick={() => file.state === "complete" && actions.onOpen(file.path)}
@@ -242,12 +243,12 @@ function FileLine({
       {/* Speed only where it means something. A queued file has no rate, and a
           finished one had its last rate a while ago. */}
       {active && speed !== undefined && speed > 0 && (
-        <span className="relative tnum t-caption shrink-0 w-20 text-right" style={{ color: "var(--fg-tertiary)" }}>
+        <span className="relative tnum t-caption shrink-0 w-20 text-right">
           {rate(speed)}
         </span>
       )}
       {active && remaining && remaining !== "—" && (
-        <span className="relative tnum t-caption shrink-0 w-14 text-right" style={{ color: "var(--fg-tertiary)" }}>
+        <span className="relative tnum t-caption shrink-0 w-14 text-right">
           {remaining}
         </span>
       )}
@@ -258,7 +259,7 @@ function FileLine({
 
       <span
         className="relative tnum t-caption w-[74px] text-right shrink-0"
-        style={{ color: active ? "var(--amber)" : s.tone }}
+        style={{ color: active ? "var(--amber-text)" : s.tone }}
         role={failed ? "alert" : undefined}
       >
         {active ? `${Math.round(pct)}%` : s.label}
@@ -432,7 +433,7 @@ export function ContextMenu() {
           key={item.label}
           role="menuitem"
           className="w-full flex items-center gap-2.5 px-3 h-[30px] text-left t-body hover:bg-[var(--fill)]"
-          style={{ color: item.danger ? "var(--red)" : undefined }}
+          style={{ color: item.danger ? "var(--red-text)" : undefined }}
           onClick={() => {
             item.run();
             setState(null);
