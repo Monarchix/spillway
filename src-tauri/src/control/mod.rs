@@ -56,6 +56,33 @@ pub fn info_path() -> PathBuf {
     app_state::data_dir().join("control.json")
 }
 
+/// Write the file that holds the token so only this user can read it.
+///
+/// On macOS and Linux a plain write follows the umask, which normally leaves
+/// the file readable by every account on the machine, and the port it names
+/// is reachable by all of them too. Windows keeps the per-user ACL that
+/// `%APPDATA%` already gives it.
+#[cfg(unix)]
+fn write_private(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?;
+    // `mode` only applies to a new file; one left by an older build keeps its
+    // old bits until they are set here, before the token goes in.
+    f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    f.write_all(contents)
+}
+
+#[cfg(not(unix))]
+fn write_private(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
+    std::fs::write(path, contents)
+}
+
 /// A background operation (a long copy, a scan) the caller polls for.
 #[derive(Clone, Serialize)]
 pub struct Op {
@@ -369,7 +396,7 @@ pub async fn start(
         "pid": std::process::id(),
         "started_at": started_at,
     });
-    std::fs::write(info_path(), info.to_string())
+    write_private(&info_path(), info.to_string().as_bytes())
         .map_err(|e| format!("could not write {}: {e}", info_path().display()))?;
 
     let shutdown = CancellationToken::new();

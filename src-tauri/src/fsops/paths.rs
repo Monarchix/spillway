@@ -40,9 +40,50 @@ pub fn sanitize_component(name: &str) -> String {
         .map_or(trimmed, |(s, _)| s)
         .trim_end();
     if RESERVED.iter().any(|r| r.eq_ignore_ascii_case(stem)) {
-        return format!("{trimmed}_");
+        return fit_length(format!("{trimmed}_"));
     }
-    trimmed.to_string()
+    fit_length(trimmed.to_string())
+}
+
+/// The longest name, in UTF-8 bytes, written on macOS (and Linux).
+///
+/// Their file systems allow 255 bytes per name, while Windows counts 255 UTF-16
+/// units, so a name in Persian, Arabic or Chinese (two or three bytes a letter)
+/// that Windows takes can be too long on a Mac, and that file would fail every
+/// sync. The margin leaves room for a ` (12)` duplicate suffix, an export
+/// extension such as `.docx` and the `.spillway-part` staging suffix.
+#[cfg(not(windows))]
+const MAX_NAME_BYTES: usize = 200;
+
+/// Shorten an over-long name, keeping its extension so it still opens with the
+/// right app. Deterministic, so a re-sync finds the same name again.
+#[cfg(not(windows))]
+fn fit_length(name: String) -> String {
+    if name.len() <= MAX_NAME_BYTES {
+        return name;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() && !e.is_empty() && e.len() <= 16 => (s, Some(e)),
+        _ => (name.as_str(), None),
+    };
+    let room = MAX_NAME_BYTES - ext.map_or(0, |e| e.len() + 1);
+    let mut cut = room.min(stem.len());
+    while !stem.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    // Same rule as above: no trailing dot or space where the cut landed.
+    let short = stem[..cut].trim_end_matches([' ', '.']);
+    let short = if short.is_empty() { "_" } else { short };
+    match ext {
+        Some(e) => format!("{short}.{e}"),
+        None => short.to_string(),
+    }
+}
+
+/// Windows names are left exactly as they always were.
+#[cfg(windows)]
+fn fit_length(name: String) -> String {
+    name
 }
 
 /// Turn a stored relative path (always `/`-separated) into the local spelling.
@@ -54,6 +95,21 @@ pub fn native_rel(rel: &str) -> std::borrow::Cow<'_, str> {
         std::borrow::Cow::Owned(rel.replace('/', "\\"))
     } else {
         std::borrow::Cow::Borrowed(rel)
+    }
+}
+
+/// The reverse of [`native_rel`]: a relative path on disk in the stored,
+/// `/`-separated spelling.
+///
+/// Only Windows has `\` as a separator. On macOS a `\` is an ordinary
+/// character in a file name, so turning it into `/` would invent a subfolder
+/// that is not there and the file could never be read back.
+pub fn stored_rel(rel: &std::path::Path) -> String {
+    let s = rel.to_string_lossy();
+    if cfg!(windows) {
+        s.replace('\\', "/")
+    } else {
+        s.into_owned()
     }
 }
 
@@ -138,6 +194,48 @@ mod tests {
         let mut taken = Taken::default();
         taken.claim("A.txt");
         assert_eq!(taken.claim("a.txt"), "a (2).txt");
+    }
+
+    #[test]
+    fn stored_paths_round_trip_through_the_native_spelling() {
+        let rel = "Season 1/ep01.mp4";
+        let native = std::path::PathBuf::from(&*native_rel(rel));
+        assert_eq!(stored_rel(&native), rel);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_backslash_in_a_unix_file_name_is_not_a_folder_break() {
+        assert_eq!(
+            stored_rel(std::path::Path::new("Clips/a\\b.mp4")),
+            "Clips/a\\b.mp4"
+        );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn long_names_are_shortened_to_fit_a_mac_keeping_the_extension() {
+        // 150 Persian letters: 300 bytes, too long for APFS.
+        let long = format!("{}.mp4", "ب".repeat(150));
+        let short = sanitize_component(&long);
+        assert!(short.len() <= MAX_NAME_BYTES, "{} bytes", short.len());
+        assert!(short.ends_with(".mp4"));
+        assert!(short.starts_with('ب'));
+        // Stable, so the next sync finds the same file.
+        assert_eq!(sanitize_component(&long), short);
+        // Room is left for a duplicate suffix and the staging suffix.
+        let mut taken = Taken::default();
+        taken.claim(&short);
+        let second = taken.claim(&short);
+        assert!(second.len() + ".spillway-part".len() <= 255);
+
+        // No extension, or one too long to be real: just cut, on a char boundary.
+        let plain = sanitize_component(&"日".repeat(120));
+        assert!(plain.len() <= MAX_NAME_BYTES);
+        assert!(plain.chars().all(|c| c == '日'));
+
+        // Short names are untouched.
+        assert_eq!(sanitize_component("report.pdf"), "report.pdf");
     }
 
     #[test]

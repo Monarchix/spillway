@@ -255,6 +255,21 @@ pub fn data_dir() -> PathBuf {
         .join("Spillway")
 }
 
+/// Keep the data folder to its owner on macOS and Linux. It holds the
+/// database, the logs and, while the control endpoint is on, its token.
+/// A default Mac already keeps `~/Library` private; this does not rely on it.
+/// Windows keeps the per-user ACL that `%APPDATA%` already has.
+#[cfg(unix)]
+pub fn restrict_to_owner(dir: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+}
+
+#[cfg(not(unix))]
+pub fn restrict_to_owner(_dir: &std::path::Path) -> std::io::Result<()> {
+    Ok(())
+}
+
 pub fn db_path() -> PathBuf {
     data_dir().join("spillway.db")
 }
@@ -287,4 +302,22 @@ pub fn migrate_legacy_data() {
 fn sized(n: usize) -> (usize, Arc<tokio::sync::Semaphore>) {
     let n = n.max(1);
     (n, Arc::new(tokio::sync::Semaphore::new(n)))
+}
+
+#[cfg(all(test, unix))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    #[test]
+    fn the_data_folder_is_closed_to_other_accounts() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("Spillway");
+        std::fs::create_dir(&data).unwrap();
+        std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        super::restrict_to_owner(&data).unwrap();
+
+        let mode = std::fs::metadata(&data).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+    }
 }

@@ -70,7 +70,7 @@ pub fn scan_folder(root: &Path) -> std::io::Result<Vec<LocalEntry>> {
                 continue;
             };
             out.push(LocalEntry {
-                rel: rel.to_string_lossy().replace('\\', "/"),
+                rel: crate::fsops::paths::stored_rel(rel),
                 name,
                 size,
             });
@@ -113,7 +113,7 @@ pub fn common_root(files: &[PathBuf]) -> Result<(PathBuf, Vec<String>), String> 
         let rel = f
             .strip_prefix(&root)
             .map_err(|_| "Choose files from the same drive.".to_string())?;
-        rels.push(rel.to_string_lossy().replace('\\', "/"));
+        rels.push(crate::fsops::paths::stored_rel(rel));
     }
     Ok((root, rels))
 }

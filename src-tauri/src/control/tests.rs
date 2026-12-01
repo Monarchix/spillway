@@ -361,3 +361,20 @@ fn only_plain_local_drive_paths_are_accepted_as_destinations() {
         assert!(check_local_path(bad).is_err(), "{bad}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn the_token_file_is_readable_by_its_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("control.json");
+    // A file left by an older build, readable by everyone.
+    std::fs::write(&path, b"old").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    super::write_private(&path, b"{\"token\":\"t\"}").unwrap();
+
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+    assert_eq!(std::fs::read(&path).unwrap(), b"{\"token\":\"t\"}");
+}
