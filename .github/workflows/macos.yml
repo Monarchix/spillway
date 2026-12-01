@@ -1,12 +1,20 @@
 name: macOS build
 
 # Builds an unsigned, universal (Apple silicon + Intel) Spillway.app and .dmg
-# and keeps them as workflow artifacts. It never creates a GitHub release.
+# and keeps them as workflow artifacts. It never creates a GitHub release:
+# run by hand with a release tag (e.g. v0.1.2), it only attaches the Mac files
+# to that release, which must already exist and match the app's version.
 # "Unsigned" means no Apple Developer ID: the app carries only an ad-hoc
 # signature, so Gatekeeper still asks the user to confirm the first launch.
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Attach the Mac files to this existing release (e.g. v0.1.2). Leave empty to only build."
+        required: false
+        default: ""
+        type: string
   push:
     paths:
       - "src-tauri/**"
@@ -24,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-${{ github.ref }}
+  group: macos-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -111,3 +119,35 @@ jobs:
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/universal-apple-darwin/release/bundle/macos/Spillway.app.zip
           if-no-files-found: error
+
+  publish:
+    # Only when run by hand with a tag. The build job above keeps read-only
+    # access; this job alone may write, and only to an existing release.
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: spillway-macos-universal
+          path: mac
+      - name: Attach the Mac files to the release
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          DMG=$(find mac -name "Spillway_${VERSION}_universal.dmg" -print -quit)
+          if [ -z "$DMG" ]; then
+            echo "::error::No Spillway_${VERSION}_universal.dmg: the app version does not match $TAG"
+            find mac -type f
+            exit 1
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null \
+            || { echo "::error::Release $TAG does not exist; create it first"; exit 1; }
+          ZIP="mac/Spillway_${VERSION}_universal.app.zip"
+          mv "$(find mac -name Spillway.app.zip -print -quit)" "$ZIP"
+          gh release upload "$TAG" "$DMG" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY"
