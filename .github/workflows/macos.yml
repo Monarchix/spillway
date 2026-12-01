@@ -42,10 +42,21 @@ jobs:
       - run: npm ci
       - name: Rust tests (macOS)
         run: cargo test --manifest-path src-tauri/Cargo.toml
-      - name: Build universal app and dmg
+      - name: Build universal binaries
+        run: npx tauri build --target universal-apple-darwin --no-bundle
+      - name: Merge spillway-cli into a universal binary
+        # Tauri's universal build only merges the main binary, but the bundle
+        # also ships `spillway-cli`, so its two halves are joined here.
+        run: |
+          cd src-tauri/target
+          lipo -create -output universal-apple-darwin/release/spillway-cli \
+            aarch64-apple-darwin/release/spillway-cli \
+            x86_64-apple-darwin/release/spillway-cli
+          lipo -info universal-apple-darwin/release/spillway-cli
+      - name: Bundle app and dmg
         # The config's `targets` stays NSIS for the Windows release; here the
         # Mac bundles are asked for explicitly.
-        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+        run: npx tauri bundle --target universal-apple-darwin --bundles app,dmg
       - name: Zip the .app
         # `ditto` keeps the bundle's symlinks and extended attributes intact,
         # which a plain `zip` would break.
