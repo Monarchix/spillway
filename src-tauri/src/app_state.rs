@@ -232,11 +232,26 @@ fn require(secret: Secret, label: &str) -> Result<String, String> {
         .ok_or_else(|| format!("Missing {label}. Finish setup in Settings."))
 }
 
-/// Where the manifest database lives: `%APPDATA%\Spillway\spillway.db`.
+/// Where the manifest database lives: `%APPDATA%\Spillway\spillway.db` on
+/// Windows, `~/Library/Application Support/Spillway/spillway.db` on macOS.
+#[cfg(not(target_os = "macos"))]
 pub fn data_dir() -> PathBuf {
     std::env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."))
+        .join("Spillway")
+}
+
+/// macOS has no `%APPDATA%`. An app started from Finder runs with `/` as its
+/// working folder, so the Windows fallback of `.` would point somewhere
+/// unwritable.
+#[cfg(target_os = "macos")]
+pub fn data_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("Library")
+        .join("Application Support")
         .join("Spillway")
 }
 

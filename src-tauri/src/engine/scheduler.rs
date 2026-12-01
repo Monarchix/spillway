@@ -839,7 +839,7 @@ fn same_volume(a: &Path, b: &Path) -> bool {
 }
 
 fn abs_path(root: &Path, rel: &str) -> PathBuf {
-    root.join(rel.replace('/', "\\"))
+    root.join(&*crate::fsops::paths::native_rel(rel))
 }
 
 /// Execute a plan. Returns the failures that survived retry; the caller decides
@@ -1686,6 +1686,7 @@ mod tests {
         assert_eq!(superseded_name("README"), "README (superseded)");
     }
 
+    #[cfg(windows)]
     #[test]
     fn part_files_live_under_a_hidden_folder_in_the_output_root() {
         let p = part_path(Path::new("D:\\Out"), None, 7, &DriveId::new("abc"));
@@ -1719,6 +1720,25 @@ mod tests {
         assert!(part_is_stray(&here, Some(&missing.display().to_string())));
     }
 
+    #[cfg(not(windows))]
+    #[test]
+    fn part_files_live_under_a_hidden_folder_in_the_output_root_on_unix() {
+        let p = part_path(Path::new("/Out"), None, 7, &DriveId::new("abc"));
+        assert!(p.starts_with("/Out/.spillway/tmp"));
+        assert!(p.to_string_lossy().ends_with("abc.part"));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn with_a_temp_folder_each_job_gets_its_own_folder_there_on_unix() {
+        let temp = Path::new("/Fast");
+        let a = part_path(Path::new("/Out"), Some(temp), 7, &DriveId::new("abc"));
+        let b = part_path(Path::new("/Out"), Some(temp), 8, &DriveId::new("abc"));
+        assert_eq!(a, PathBuf::from("/Fast/spillway-job-7/abc.part"));
+        assert_ne!(a, b);
+    }
+
+    #[cfg(windows)]
     #[test]
     fn with_a_temp_folder_each_job_gets_its_own_folder_there() {
         let temp = Path::new("C:\\Fast");
@@ -1834,10 +1854,19 @@ mod tests {
         assert_eq!(paths(&out), vec!["Drone/b.mp4", "DroneBackup/a.mp4"]);
     }
 
+    #[cfg(windows)]
     #[test]
     fn relative_paths_become_windows_paths() {
         let p = abs_path(Path::new("D:\\Out"), "Season 1/ep01.mp4");
         assert_eq!(p, PathBuf::from("D:\\Out\\Season 1\\ep01.mp4"));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn relative_paths_become_real_subfolders_on_unix() {
+        let p = abs_path(Path::new("/Out"), "Season 1/ep01.mp4");
+        assert_eq!(p, PathBuf::from("/Out/Season 1/ep01.mp4"));
+        assert_eq!(p.file_name().unwrap(), "ep01.mp4");
     }
 
     #[test]

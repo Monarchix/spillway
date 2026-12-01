@@ -1,0 +1,61 @@
+name: macOS build
+
+# Builds an unsigned, universal (Apple silicon + Intel) Spillway.app and .dmg
+# and keeps them as workflow artifacts. It never creates a GitHub release.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - ".github/workflows/macos.yml"
+  pull_request:
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - ".github/workflows/macos.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Rust tests (macOS)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build universal app and dmg
+        # The config's `targets` stays NSIS for the Windows release; here the
+        # Mac bundles are asked for explicitly.
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      - name: Zip the .app
+        # `ditto` keeps the bundle's symlinks and extended attributes intact,
+        # which a plain `zip` would break.
+        run: |
+          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+          ditto -c -k --keepParent Spillway.app Spillway.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spillway-macos-universal
+          path: |
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/universal-apple-darwin/release/bundle/macos/Spillway.app.zip
+          if-no-files-found: error

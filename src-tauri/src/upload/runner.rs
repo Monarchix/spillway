@@ -97,7 +97,7 @@ where
 }
 
 fn local_path(root: &Path, rel: &str) -> PathBuf {
-    root.join(rel.replace('/', "\\"))
+    root.join(&*crate::fsops::paths::native_rel(rel))
 }
 
 /// Execute an upload. Returns the files that failed for reasons other than

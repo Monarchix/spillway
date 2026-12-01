@@ -1802,7 +1802,29 @@ fn reveal_via_explorer(path: &Path) -> Reply<()> {
         .map_err(|e| e.to_string())
 }
 
-#[cfg(not(windows))]
+/// `open` reads a leading `-` as an option, so such a (relative) path gets a
+/// `./` in front; it names the same place.
+#[cfg(target_os = "macos")]
+fn not_an_open_option(path: &Path) -> PathBuf {
+    if path.to_string_lossy().starts_with('-') {
+        Path::new(".").join(path)
+    } else {
+        path.to_path_buf()
+    }
+}
+
+/// Reveal a path in Finder, selected inside its parent folder.
+#[cfg(target_os = "macos")]
+fn reveal_via_explorer(path: &Path) -> Reply<()> {
+    std::process::Command::new("open")
+        .arg("-R")
+        .arg(not_an_open_option(path))
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn reveal_via_explorer(path: &Path) -> Reply<()> {
     tauri_plugin_opener::reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
@@ -1826,7 +1848,7 @@ pub fn reveal_file(state: State<'_, AppState>, job_id: i64, rel_path: String) ->
             .root_path
     };
 
-    let target = root.join(rel_path.replace('/', "\\"));
+    let target = root.join(&*crate::fsops::paths::native_rel(&rel_path));
     // A file still downloading has no final path yet; showing the folder it will
     // land in beats an error dialog.
     let to_show = if target.exists() {
@@ -1869,7 +1891,16 @@ pub fn reveal_folder(path: String) -> Reply<()> {
             .map(|_| ())
             .map_err(|e| e.to_string())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // Opens the folder itself in Finder, like the Windows branch above.
+        std::process::Command::new("open")
+            .arg(not_an_open_option(&path))
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| e.to_string())
     }
@@ -1890,7 +1921,7 @@ pub fn open_file(state: State<'_, AppState>, job_id: i64, rel_path: String) -> R
             .ok_or("That job no longer exists.")?
             .root_path
     };
-    let target = root.join(rel_path.replace('/', "\\"));
+    let target = root.join(&*crate::fsops::paths::native_rel(&rel_path));
     if !target.exists() {
         return Err("That file is not on disk yet.".into());
     }
@@ -2225,6 +2256,7 @@ fn notify_finished(app: &tauri::AppHandle, plan: &scheduler::SyncPlan, failures:
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn overlapping_folders_are_caught_either_way_round_and_ignoring_case() {
         assert!(paths_overlap(
@@ -2239,6 +2271,27 @@ mod tests {
         // A shared prefix of characters is not a shared folder.
         assert!(!paths_overlap(Path::new(r"D:\Out2"), Path::new(r"D:\Out")));
         assert!(!paths_overlap(Path::new(r"C:\Fast"), Path::new(r"D:\Out")));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn overlapping_folders_are_caught_either_way_round_on_unix_paths() {
+        assert!(paths_overlap(
+            Path::new("/Volumes/Out/tmp"),
+            Path::new("/volumes/out")
+        ));
+        assert!(paths_overlap(
+            Path::new("/Volumes/Out"),
+            Path::new("/Volumes/Out/tmp")
+        ));
+        assert!(!paths_overlap(
+            Path::new("/Volumes/Out2"),
+            Path::new("/Volumes/Out")
+        ));
+        assert!(!paths_overlap(
+            Path::new("/Fast"),
+            Path::new("/Volumes/Out")
+        ));
     }
 
     #[test]
@@ -2304,6 +2357,7 @@ mod tests {
     // outright, so the bound is generous but still far under that stall.
     const MUST_RETURN_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
 
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn reveal_folder_returns_quickly_for_a_real_directory() {
         let start = std::time::Instant::now();
@@ -2328,6 +2382,7 @@ mod tests {
         );
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn reveal_via_explorer_returns_quickly_for_a_real_file() {
         let marker = std::env::temp_dir().join("spillway-reveal-test-marker.txt");

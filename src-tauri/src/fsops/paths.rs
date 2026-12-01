@@ -45,6 +45,18 @@ pub fn sanitize_component(name: &str) -> String {
     trimmed.to_string()
 }
 
+/// Turn a stored relative path (always `/`-separated) into the local spelling.
+///
+/// Windows wants `\`; macOS and Linux already use `/`, and a `\` there would
+/// be part of the file name rather than a folder break.
+pub fn native_rel(rel: &str) -> std::borrow::Cow<'_, str> {
+    if cfg!(windows) {
+        std::borrow::Cow::Owned(rel.replace('/', "\\"))
+    } else {
+        std::borrow::Cow::Borrowed(rel)
+    }
+}
+
 /// Tracks names already claimed within a single folder so re-syncs stay deterministic.
 ///
 /// Drive permits two files with the same name in one folder, and separately permits

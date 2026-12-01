@@ -205,7 +205,7 @@ async fn a_second_sync_transfers_nothing() {
     // Structure preserved on disk, nothing zipped.
     assert_eq!(tokio::fs::read(dir.path().join("a.mp4")).await.unwrap(), a);
     assert_eq!(
-        tokio::fs::read(dir.path().join("Clips\\b.mp4"))
+        tokio::fs::read(dir.path().join("Clips").join("b.mp4"))
             .await
             .unwrap(),
         b
@@ -257,7 +257,7 @@ async fn a_file_moved_on_drive_moves_locally_without_downloading() {
     assert_eq!(state.hits(), before, "a move re-downloaded the file");
 
     assert!(
-        dir.path().join("Clips\\a.mp4").exists(),
+        dir.path().join("Clips").join("a.mp4").exists(),
         "file did not move"
     );
     assert!(!dir.path().join("a.mp4").exists(), "old copy left behind");
