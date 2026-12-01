@@ -64,6 +64,10 @@ jobs:
             aarch64-apple-darwin/release/spillway-cli \
             x86_64-apple-darwin/release/spillway-cli
           lipo -info universal-apple-darwin/release/spillway-cli
+          # The merged file carries no signature, and the app's ad-hoc
+          # signature cannot seal a bundle that holds an unsigned program.
+          codesign --force --sign - --options runtime universal-apple-darwin/release/spillway-cli
+          codesign --verify --verbose=2 universal-apple-darwin/release/spillway-cli
       - name: Bundle app and dmg
         # The config's `targets` stays NSIS for the Windows release; here the
         # Mac bundles are asked for explicitly.
