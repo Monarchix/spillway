@@ -2,7 +2,7 @@
 name = "spillway"
 version = "0.1.2"
 edition = "2021"
-description = "Download and sync Google Drive folders to Windows without zipping"
+description = "Download and sync Google Drive folders to Windows and Mac without zipping"
 license = "MIT"
 repository = "https://github.com/Monarchix/spillway"
 
