@@ -36,6 +36,7 @@ impl DriveKind {
 }
 
 /// How long to wait for Windows to answer before calling the drive unknown.
+#[cfg_attr(not(windows), allow(dead_code))]
 const QUERY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The kind of drive `path` is on. Blocks for up to `QUERY_TIMEOUT` the first
@@ -120,6 +121,7 @@ fn query(_letter: char) -> DriveKind {
 }
 
 /// Read `MediaType|BusType|SpindleSpeed` as the cmdlets print it.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn parse(line: &str) -> DriveKind {
     let mut parts = line.trim().split('|');
     let media = parts.next().unwrap_or_default().trim();
@@ -160,6 +162,7 @@ mod tests {
         assert_eq!(parse(""), DriveKind::Unknown);
     }
 
+    #[cfg(windows)]
     #[test]
     fn only_drive_letters_are_asked_about() {
         assert_eq!(drive_letter(Path::new(r"f:\Project")), Some('F'));

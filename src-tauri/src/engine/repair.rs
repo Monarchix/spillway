@@ -78,7 +78,7 @@ pub fn classify(expected: u64, actual: Option<u64>, md5_matches: Option<bool>) -
 }
 
 fn abs_path(root: &Path, rel: &str) -> PathBuf {
-    root.join(rel.replace('/', "\\"))
+    root.join(&*crate::fsops::paths::native_rel(rel))
 }
 
 /// Check every candidate, reporting progress as it goes.

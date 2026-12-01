@@ -1,0 +1,113 @@
+name: macOS build
+
+# Builds an unsigned, universal (Apple silicon + Intel) Spillway.app and .dmg
+# and keeps them as workflow artifacts. It never creates a GitHub release.
+# "Unsigned" means no Apple Developer ID: the app carries only an ad-hoc
+# signature, so Gatekeeper still asks the user to confirm the first launch.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - "mcp/**"
+      - ".github/workflows/macos.yml"
+  pull_request:
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - "mcp/**"
+      - ".github/workflows/macos.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: MCP bridge tests (macOS)
+        run: npm run test:mcp
+      - name: Clippy (macOS)
+        # The Windows CI never compiles the macOS-only branches, so they are
+        # linted here.
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Rust tests (macOS)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build universal binaries
+        run: npx tauri build --target universal-apple-darwin --no-bundle
+      - name: Merge spillway-cli into a universal binary
+        # Tauri's universal build only merges the main binary, but the bundle
+        # also ships `spillway-cli`, so its two halves are joined here.
+        run: |
+          cd src-tauri/target
+          lipo -create -output universal-apple-darwin/release/spillway-cli \
+            aarch64-apple-darwin/release/spillway-cli \
+            x86_64-apple-darwin/release/spillway-cli
+          lipo -info universal-apple-darwin/release/spillway-cli
+          # The merged file carries no signature, and the app's ad-hoc
+          # signature cannot seal a bundle that holds an unsigned program.
+          codesign --force --sign - --options runtime universal-apple-darwin/release/spillway-cli
+          codesign --verify --verbose=2 universal-apple-darwin/release/spillway-cli
+      - name: Bundle app and dmg
+        # The config's `targets` stays NSIS for the Windows release; here the
+        # Mac bundles are asked for explicitly.
+        run: npx tauri bundle --target universal-apple-darwin --bundles app,dmg
+      - name: Check the app bundle
+        # Fails the build if the app is not universal, its ad-hoc signature is
+        # broken (macOS then calls the download "damaged"), or Info.plist is bad.
+        run: |
+          set -euo pipefail
+          APP=src-tauri/target/universal-apple-darwin/release/bundle/macos/Spillway.app
+          for bin in "$APP"/Contents/MacOS/*; do
+            info=$(lipo -archs "$bin")
+            echo "$(basename "$bin"): $info"
+            [[ "$info" == *arm64* && "$info" == *x86_64* ]] || { echo "::error::$bin is not universal"; exit 1; }
+          done
+          plutil -lint "$APP/Contents/Info.plist"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Identifier|Signature|Format"
+      - name: Check the dmg
+        run: |
+          set -euo pipefail
+          DMG=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          hdiutil verify "$DMG"
+          MNT=$(mktemp -d)
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT"
+          trap 'hdiutil detach "$MNT" -force || true' EXIT
+          ls -la "$MNT"
+          test -d "$MNT/Spillway.app"
+          test -L "$MNT/Applications"
+          codesign --verify --deep --strict "$MNT/Spillway.app"
+      - name: Zip the .app
+        # `ditto` keeps the bundle's symlinks and extended attributes intact,
+        # which a plain `zip` would break.
+        run: |
+          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+          ditto -c -k --keepParent Spillway.app Spillway.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spillway-macos-universal
+          path: |
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/universal-apple-darwin/release/bundle/macos/Spillway.app.zip
+          if-no-files-found: error

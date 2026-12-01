@@ -69,6 +69,8 @@ next run fetches only what changed.
 > **"Windows protected your PC"?** The installer isn't code-signed yet. Click
 > **More info → Run anyway**, or [build it from source](docs/INSTALL.md#build-from-source).
 
+**On a Mac?** See the [macOS install guide](docs/install-macos.md).
+
 ## Documentation
 
 | Guide | What's inside |

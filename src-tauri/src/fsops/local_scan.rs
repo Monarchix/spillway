@@ -70,7 +70,7 @@ pub fn scan_folder(root: &Path) -> std::io::Result<Vec<LocalEntry>> {
                 continue;
             };
             out.push(LocalEntry {
-                rel: rel.to_string_lossy().replace('\\', "/"),
+                rel: crate::fsops::paths::stored_rel(rel),
                 name,
                 size,
             });
@@ -113,7 +113,7 @@ pub fn common_root(files: &[PathBuf]) -> Result<(PathBuf, Vec<String>), String> 
         let rel = f
             .strip_prefix(&root)
             .map_err(|_| "Choose files from the same drive.".to_string())?;
-        rels.push(rel.to_string_lossy().replace('\\', "/"));
+        rels.push(crate::fsops::paths::stored_rel(rel));
     }
     Ok((root, rels))
 }
@@ -128,7 +128,8 @@ pub fn stat_files(root: &Path, rels: &[String]) -> Vec<LocalEntry> {
     let mut out: Vec<LocalEntry> = rels
         .iter()
         .filter_map(|rel| {
-            let meta = std::fs::symlink_metadata(root.join(rel.replace('/', "\\"))).ok()?;
+            let meta = std::fs::symlink_metadata(root.join(&*crate::fsops::paths::native_rel(rel)))
+                .ok()?;
             if !meta.is_file() {
                 return None;
             }
@@ -149,6 +150,7 @@ pub fn stat_files(root: &Path, rels: &[String]) -> Vec<LocalEntry> {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn files_in_one_folder_share_it_as_the_root() {
         let files = [
@@ -160,6 +162,20 @@ mod tests {
         assert_eq!(rels, vec!["a.mp4", "b.mp4"]);
     }
 
+    #[cfg(not(windows))]
+    #[test]
+    fn files_share_their_deepest_common_folder_on_unix() {
+        let files = [
+            PathBuf::from("/Shoot/Day1/a.mp4"),
+            PathBuf::from("/Shoot/Day2/b.mp4"),
+            PathBuf::from("/Shoot/c.mp4"),
+        ];
+        let (root, rels) = common_root(&files).unwrap();
+        assert_eq!(root, PathBuf::from("/Shoot"));
+        assert_eq!(rels, vec!["Day1/a.mp4", "Day2/b.mp4", "c.mp4"]);
+    }
+
+    #[cfg(windows)]
     #[test]
     fn files_in_different_folders_share_their_deepest_common_folder() {
         let files = [

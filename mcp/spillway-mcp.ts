@@ -370,7 +370,12 @@ interface Endpoint {
 }
 
 function dataDir(): string {
-  return process.env.SPILLWAY_DATA_DIR ?? join(process.env.APPDATA ?? ".", "Spillway");
+  if (process.env.SPILLWAY_DATA_DIR) return process.env.SPILLWAY_DATA_DIR;
+  // Matches app_state::data_dir on macOS; Windows keeps %APPDATA%\Spillway.
+  if (process.platform === "darwin" && process.env.HOME) {
+    return join(process.env.HOME, "Library", "Application Support", "Spillway");
+  }
+  return join(process.env.APPDATA ?? ".", "Spillway");
 }
 
 async function readEndpoint(): Promise<Endpoint> {

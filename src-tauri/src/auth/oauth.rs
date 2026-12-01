@@ -339,6 +339,7 @@ async fn post_token(form: &[(&str, &str)]) -> Result<TokenResponse, AuthError> {
 ///
 /// The empty `""` before the URL is `start`'s title argument; without it `start`
 /// consumes the quoted URL as the window title and opens nothing.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn browser_command_line(url: &str) -> String {
     // A URL we generated is percent-encoded and cannot contain a quote, but
     // stripping them costs nothing and keeps the quoting unbreakable.
@@ -355,7 +356,13 @@ fn open_browser(url: &str) {
             .raw_arg(browser_command_line(url))
             .spawn();
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // `open` takes the URL as one argument; no shell is involved, so `&`
+        // needs no quoting here.
+        let _ = std::process::Command::new("open").arg(url).spawn();
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = std::process::Command::new("xdg-open").arg(url).spawn();
     }

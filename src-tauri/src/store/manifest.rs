@@ -678,7 +678,7 @@ pub fn find_by_md5(conn: &Connection, md5: &str) -> Result<Option<PathBuf>, DbEr
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
-    Ok(row.map(|(root, rel)| PathBuf::from(root).join(rel.replace('/', "\\"))))
+    Ok(row.map(|(root, rel)| PathBuf::from(root).join(&*crate::fsops::paths::native_rel(&rel))))
 }
 
 #[cfg(test)]
@@ -810,7 +810,10 @@ mod tests {
         .unwrap();
 
         let found = find_by_md5(&conn, "abc123").unwrap().unwrap();
-        assert_eq!(found, PathBuf::from("D:\\Media").join("Season 1\\ep01.mp4"));
+        assert_eq!(
+            found,
+            PathBuf::from("D:\\Media").join("Season 1").join("ep01.mp4")
+        );
         assert!(find_by_md5(&conn, "nope").unwrap().is_none());
     }
 

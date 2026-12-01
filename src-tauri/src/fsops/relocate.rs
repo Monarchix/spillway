@@ -43,7 +43,27 @@ fn volume_of(path: &Path) -> Option<char> {
 pub fn strategy_for(from: &Path, to: &Path) -> Strategy {
     match (volume_of(from), volume_of(to)) {
         (Some(a), Some(b)) if a == b => Strategy::Rename,
+        // macOS has no drive letters, so ask the file system which device each
+        // side is on. Without this every move on a Mac copied every byte, which
+        // on one disk also needs the whole library's size free a second time.
+        #[cfg(unix)]
+        (None, None) if same_device(from, to) => Strategy::Rename,
         _ => Strategy::CopyThenDelete,
+    }
+}
+
+/// Whether `from` and the place `to` will be created in sit on one device.
+/// `to` does not exist yet, so its nearest existing parent stands in for it.
+/// Anything unreadable counts as different: copying is slow but always works.
+#[cfg(unix)]
+fn same_device(from: &Path, to: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Some(existing) = to.ancestors().find(|p| p.exists()) else {
+        return false;
+    };
+    match (std::fs::metadata(from), std::fs::metadata(existing)) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev(),
+        _ => false,
     }
 }
 
@@ -270,6 +290,41 @@ mod tests {
         );
         assert_eq!(
             strategy_for(Path::new("\\\\srv\\share\\a"), Path::new("D:\\b")),
+            Strategy::CopyThenDelete
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_move_on_one_unix_disk_is_a_rename() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("Media");
+        tokio::fs::create_dir_all(from.join("Season 1"))
+            .await
+            .unwrap();
+        tokio::fs::write(from.join("Season 1").join("ep01.mp4"), b"video")
+            .await
+            .unwrap();
+        // The target's parent does not exist yet; its nearest parent decides.
+        let to = dir.path().join("New").join("Media");
+        assert_eq!(strategy_for(&from, &to), Strategy::Rename);
+
+        assert_eq!(relocate(&from, &to).await.unwrap(), Strategy::Rename);
+        assert!(!from.exists());
+        assert_eq!(
+            tokio::fs::read(to.join("Season 1").join("ep01.mp4"))
+                .await
+                .unwrap(),
+            b"video"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_unix_source_is_copied_not_renamed() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            strategy_for(&dir.path().join("missing"), &dir.path().join("b")),
             Strategy::CopyThenDelete
         );
     }
