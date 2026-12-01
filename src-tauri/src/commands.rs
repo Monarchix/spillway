@@ -1893,9 +1893,22 @@ pub fn reveal_folder(path: String) -> Reply<()> {
     }
     #[cfg(target_os = "macos")]
     {
+        // `open` does not only show folders: given a file it opens that file in
+        // its app, and given an app bundle (a folder ending in `.app`) it runs
+        // it. Neither is "show me this folder", so files are refused and a
+        // bundle is revealed in its parent instead.
+        if !path.is_dir() {
+            return Err("That folder does not exist.".into());
+        }
+        let mut open = std::process::Command::new("open");
+        if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("app"))
+        {
+            open.arg("-R");
+        }
         // Opens the folder itself in Finder, like the Windows branch above.
-        std::process::Command::new("open")
-            .arg(not_an_open_option(&path))
+        open.arg(not_an_open_option(&path))
             .spawn()
             .map(|_| ())
             .map_err(|e| e.to_string())
@@ -2356,6 +2369,29 @@ mod tests {
     // regression back to that call would make these tests hang, not fail
     // outright, so the bound is generous but still far under that stall.
     const MUST_RETURN_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn reveal_folder_will_not_hand_a_file_to_open_on_a_mac() {
+        // `open <file>` would open it in its app rather than show a folder.
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("script.command");
+        std::fs::write(&file, b"echo hi").unwrap();
+        assert!(reveal_folder(file.to_string_lossy().into_owned()).is_err());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_leading_dash_is_never_read_as_an_open_option() {
+        assert_eq!(
+            not_an_open_option(Path::new("-a Calculator")),
+            PathBuf::from("./-a Calculator")
+        );
+        assert_eq!(
+            not_an_open_option(Path::new("/Users/x/-dl")),
+            PathBuf::from("/Users/x/-dl")
+        );
+    }
 
     #[cfg(any(windows, target_os = "macos"))]
     #[test]
